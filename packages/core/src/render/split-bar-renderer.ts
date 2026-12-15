@@ -246,8 +246,8 @@ export async function renderSplitBar({
         if (nat.width > 0 && nat.height > 0) {
           brandDrawable = loaded
           const aspect = nat.width / nat.height
-          const maxLogoH = layout.barHeight * (aspect < 1.35 ? 0.40 : 0.48)
-          const maxLogoW = layout.barHeight * 1.9
+          const maxLogoH = layout.barHeight * (aspect < 1.35 ? 0.42 : 0.28)
+          const maxLogoW = layout.barHeight * 2.1
           const fit = Math.min(maxLogoW / nat.width, maxLogoH / nat.height)
           baseLogoW = Math.max(1, nat.width * fit)
           baseLogoH = Math.max(1, nat.height * fit)

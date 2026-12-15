@@ -498,7 +498,7 @@ export async function measureAndRenderLine(
       }
 
       const aspect = nat.width / nat.height
-      const targetH = Math.max(2, slotFontSizePx * (aspect < 1.35 ? 1.15 : 1.48))
+      const targetH = Math.max(2, slotFontSizePx * (aspect < 1.35 ? 1.05 : 0.88))
       let drawW = targetH * aspect
       let drawH = targetH
       const maxLogoW = slotFontSizePx * 7.5
@@ -595,7 +595,7 @@ export async function measureAndRenderLine(
     if (item.slot.type === 'image' && item.image) {
       let imgY: number
       if (line.verticalAlign === 'baseline') {
-        imgY = Math.round(baselineY - item.height * 0.84)
+        imgY = Math.round(baselineY - item.height * 0.94)
       } else {
         const capCenterY = baselineY - maxTextAscent * 0.48
         imgY = Math.round(capCenterY - item.height / 2)
