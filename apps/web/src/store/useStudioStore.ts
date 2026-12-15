@@ -16,9 +16,12 @@ import type {
 } from '../types/studio'
 
 const STORAGE_CONFIG_KEY = 'silverfix.config.v1'
+const STORAGE_PRESET_KEY = 'silverfix.activePresetId.v1'
 const STORAGE_THEME_KEY = 'silverfix.theme.v1'
 const STORAGE_LOCALE_KEY = 'silverfix.locale.v1'
 const MAX_HISTORY_STEPS = 30
+
+export type StudioModal = 'none' | 'fonts' | 'presets'
 
 export interface StudioState {
   config: FrameConfig
@@ -31,6 +34,7 @@ export interface StudioState {
   compareSplit: number
   inspectorTab: InspectorTab
   mobileSheet: MobileSheetTab
+  activeModal: StudioModal
   photos: PhotoItem[]
   selectedPhotoId: string | null
   activePresetId: string | null
@@ -127,6 +131,36 @@ function persistConfig(config: FrameConfig): void {
   }
 }
 
+function loadStoredPresetId(hasSavedConfig: boolean): string | null {
+  if (!hasSavedConfig) {
+    return 'classic-blur'
+  }
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return null
+  }
+  try {
+    const val = window.localStorage.getItem(STORAGE_PRESET_KEY)
+    return val && val.trim() ? val : null
+  } catch {
+    return null
+  }
+}
+
+function persistActivePresetId(presetId: string | null): void {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return
+  }
+  try {
+    if (presetId) {
+      window.localStorage.setItem(STORAGE_PRESET_KEY, presetId)
+    } else {
+      window.localStorage.removeItem(STORAGE_PRESET_KEY)
+    }
+  } catch {
+    // Ignore storage error
+  }
+}
+
 function syncDomThemeAndLocale(theme: ThemeMode, locale: Locale): void {
   if (typeof document === 'undefined') {
     return
@@ -154,6 +188,7 @@ function revokePhotoUrls(photo: PhotoItem): void {
 const initialConfigResult = loadStoredConfig()
 const initialTheme = loadStoredTheme()
 const initialLocale = loadStoredLocale()
+const initialPresetId = loadStoredPresetId(initialConfigResult.hasSaved)
 syncDomThemeAndLocale(initialTheme, initialLocale)
 
 let state: StudioState = {
@@ -167,9 +202,10 @@ let state: StudioState = {
   compareSplit: 50,
   inspectorTab: 'frame',
   mobileSheet: 'none',
+  activeModal: 'none',
   photos: [],
   selectedPhotoId: null,
-  activePresetId: initialConfigResult.hasSaved ? null : 'classic-blur',
+  activePresetId: initialPresetId,
   userPresets: [],
   customFonts: [],
   customLogos: [],
@@ -226,6 +262,7 @@ export const studioStore = {
       const nextRaw = typeof updater === 'function' ? updater(prev.config) : updater
       const nextConfig = cloneConfig(nextRaw)
       persistConfig(nextConfig)
+      persistActivePresetId(null)
       return {
         ...prev,
         config: nextConfig,
@@ -242,6 +279,7 @@ export const studioStore = {
     setState((prev) => {
       const nextConfig = cloneConfig(preset.config)
       persistConfig(nextConfig)
+      persistActivePresetId(preset.id)
       return {
         ...prev,
         config: nextConfig,
@@ -263,6 +301,7 @@ export const studioStore = {
       const nextPast = prev.past.slice(0, -1)
       const nextConfig = cloneConfig(previousConfig)
       persistConfig(nextConfig)
+      persistActivePresetId(null)
       return {
         ...prev,
         config: nextConfig,
@@ -285,6 +324,7 @@ export const studioStore = {
       const nextFuture = prev.future.slice(1)
       const nextConfig = cloneConfig(nextTarget)
       persistConfig(nextConfig)
+      persistActivePresetId(null)
       return {
         ...prev,
         config: nextConfig,
@@ -300,6 +340,7 @@ export const studioStore = {
     setState((prev) => {
       const nextConfig = createDefaultFrameConfig()
       persistConfig(nextConfig)
+      persistActivePresetId('classic-blur')
       return {
         ...prev,
         config: nextConfig,
@@ -498,6 +539,15 @@ export const studioStore = {
 
   setMobileSheet(mobileSheet: MobileSheetTab): void {
     setState((prev) => (prev.mobileSheet === mobileSheet ? prev : { ...prev, mobileSheet }))
+  },
+
+  setActiveModal(activeModal: StudioModal): void {
+    setState((prev) => (prev.activeModal === activeModal ? prev : { ...prev, activeModal }))
+  },
+
+  setActivePresetId(activePresetId: string | null): void {
+    persistActivePresetId(activePresetId)
+    setState((prev) => (prev.activePresetId === activePresetId ? prev : { ...prev, activePresetId }))
   },
 
   pushToast(type: ToastMessage['type'], text: string): string {

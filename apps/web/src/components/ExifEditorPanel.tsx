@@ -3,8 +3,10 @@ import { BRAND_REGISTRY, BUILTIN_EXIF_FIELDS } from '@silverfix/core'
 import { t } from '../i18n'
 import { rasterizeAssetToBlob } from '../services/logo-rasterizer'
 import { resolveEffectivePhotoRender } from '../services/render-bridge'
+import { deleteLogo, listLogos, saveLogo } from '../services/storage/asset-db'
 import { studioStore, useStudioStore } from '../store/useStudioStore'
-import { CopyIcon, ResetIcon, UploadIcon } from './Icons'
+import type { StoredLogoRecord } from '../types/studio'
+import { CloseIcon, CopyIcon, ResetIcon, UploadIcon } from './Icons'
 import { CollapsibleSection } from './ui/CollapsibleSection'
 
 const BRAND_LIST = Object.values(BRAND_REGISTRY)
@@ -15,6 +17,7 @@ export function ExifEditorPanel() {
   const config = useStudioStore((s) => s.config)
   const photos = useStudioStore((s) => s.photos)
   const selectedPhotoId = useStudioStore((s) => s.selectedPhotoId)
+  const customLogos = useStudioStore((s) => s.customLogos)
   const logoInputRef = useRef<HTMLInputElement | null>(null)
   const [resolvedPreviewSrc, setResolvedPreviewSrc] = useState<string | null>(null)
   const [imgFailed, setImgFailed] = useState(false)
@@ -105,11 +108,39 @@ export function ExifEditorPanel() {
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string' && reader.result) {
-        studioStore.setPhotoBrandOverride(selectedPhoto.id, null, reader.result)
+        const dataUrl = reader.result
+        const record: StoredLogoRecord = {
+          id:
+            typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+              ? crypto.randomUUID()
+              : `logo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          name: file.name.replace(/\.[^.]+$/, '') || 'Custom Logo',
+          dataUrl,
+          createdAt: Date.now(),
+        }
+        studioStore.setPhotoBrandOverride(selectedPhoto.id, null, dataUrl)
+        void saveLogo(record)
+          .then(() => listLogos())
+          .then((nextLogos) => {
+            studioStore.setCustomLogos(nextLogos)
+          })
+          .catch(() => {
+            // Keep session logo applied even if IndexedDB fails
+          })
         studioStore.pushToast('success', t(locale, 'toast.logoUploaded'))
       }
     }
     reader.readAsDataURL(file)
+  }
+
+  const handleDeleteSavedLogo = async (logo: StoredLogoRecord) => {
+    await deleteLogo(logo.id)
+    const nextLogos = await listLogos()
+    studioStore.setCustomLogos(nextLogos)
+    if (selectedPhoto.customLogoUrl === logo.dataUrl) {
+      studioStore.setPhotoBrandOverride(selectedPhoto.id, null, null)
+    }
+    studioStore.pushToast('info', t(locale, 'exif.logoDeleted'))
   }
 
   const handleCopyExif = async () => {
@@ -212,6 +243,45 @@ export function ExifEditorPanel() {
             className="sf-sr-only"
             onChange={handleUploadLogo}
           />
+
+          {customLogos.length > 0 && (
+            <div className="sf-field-col" style={{ marginTop: '4px' }}>
+              <span className="sf-label-muted">{t(locale, 'exif.savedLogos')}</span>
+              <div className="sf-saved-logos-grid" data-testid="saved-logos-grid">
+                {customLogos.map((logo) => {
+                  const active = selectedPhoto.customLogoUrl === logo.dataUrl
+                  return (
+                    <div
+                      key={logo.id}
+                      className="sf-saved-logo-item"
+                      data-active={active}
+                      title={logo.name}
+                    >
+                      <button
+                        type="button"
+                        className="sf-saved-logo-btn"
+                        aria-pressed={active}
+                        onClick={() =>
+                          studioStore.setPhotoBrandOverride(selectedPhoto.id, null, logo.dataUrl)
+                        }
+                      >
+                        <img src={logo.dataUrl} alt={logo.name} />
+                      </button>
+                      <button
+                        type="button"
+                        className="sf-saved-logo-del"
+                        aria-label={t(locale, 'exif.deleteLogo')}
+                        title={t(locale, 'exif.deleteLogo')}
+                        onClick={() => void handleDeleteSavedLogo(logo)}
+                      >
+                        <CloseIcon size={9} />
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </CollapsibleSection>
 

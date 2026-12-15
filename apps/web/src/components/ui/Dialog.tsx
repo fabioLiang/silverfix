@@ -5,10 +5,11 @@ interface DialogProps {
   open: boolean
   title: string
   onClose: () => void
+  maxWidth?: number
   children: ReactNode
 }
 
-export function Dialog({ open, title, onClose, children }: DialogProps) {
+export function Dialog({ open, title, onClose, maxWidth, children }: DialogProps) {
   const titleId = useId()
 
   useEffect(() => {
@@ -44,6 +45,7 @@ export function Dialog({ open, title, onClose, children }: DialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        style={maxWidth ? { maxWidth: `${maxWidth}px` } : undefined}
       >
         <div className="sf-dialog-header">
           <h2 id={titleId} className="sf-dialog-title">

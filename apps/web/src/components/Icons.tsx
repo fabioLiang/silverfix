@@ -223,3 +223,50 @@ export function CurtainGripIcon({ size = 12, ...props }: IconProps) {
     </svg>
   )
 }
+
+export function FontIcon({ size = 13, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M3 4V2.8H13V4" />
+      <line x1="8" y1="2.8" x2="8" y2="13.2" />
+      <line x1="5.5" y1="13.2" x2="10.5" y2="13.2" />
+    </svg>
+  )
+}
+
+export function ArchiveIcon({ size = 13, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="1" />
+      <line x1="2.5" y1="6" x2="13.5" y2="6" />
+      <line x1="6.5" y1="9" x2="9.5" y2="9" />
+    </svg>
+  )
+}
+
+export function FolderIcon({ size = 13, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M2 4C2 3.4 2.4 3 3 3H6.5L8 4.8H13C13.6 4.8 14 5.2 14 5.8V12C14 12.6 13.6 13 13 13H3C2.4 13 2 12.6 2 12V4Z" />
+    </svg>
+  )
+}
+
+export function SaveIcon({ size = 13, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M3 2.5H11L13.5 5V13.5H3V2.5Z" />
+      <rect x="5" y="2.5" width="5" height="3.5" />
+      <rect x="5" y="9" width="6" height="4.5" />
+    </svg>
+  )
+}
+
+export function EditIcon({ size = 12, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M10.8 2.7L13.3 5.2L5.5 13H3V10.5L10.8 2.7Z" />
+    </svg>
+  )
+}
+

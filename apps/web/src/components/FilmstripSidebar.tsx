@@ -100,6 +100,16 @@ export function FilmstripSidebar({
         className="sf-filmstrip-list"
         style={dragOver ? { outline: '1px dashed var(--sf-accent-bg)', outlineOffset: '-4px' } : undefined}
       >
+        <button
+          type="button"
+          className="sf-mobile-filmstrip-import"
+          onClick={() => fileInputRef.current?.click()}
+          aria-label={t(locale, 'filmstrip.import')}
+        >
+          <PlusIcon size={14} />
+          <span>{t(locale, 'filmstrip.import')}</span>
+        </button>
+
         {photos.length === 0 ? (
           <div className="sf-filmstrip-empty">{t(locale, 'filmstrip.empty')}</div>
         ) : (

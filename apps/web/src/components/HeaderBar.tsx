@@ -2,6 +2,7 @@ import { t } from '../i18n'
 import { studioStore, useStudioStore } from '../store/useStudioStore'
 import {
   CompareIcon,
+  FontIcon,
   GitHubIcon,
   MoonIcon,
   RedoIcon,
@@ -108,19 +109,19 @@ export function HeaderBar() {
           </button>
           <button
             type="button"
-            className="sf-icon-btn"
+            className="sf-icon-btn sf-header-hide-sm"
             onClick={() => studioStore.setZoom(stepZoom(zoom, -1))}
             title={t(locale, 'header.zoomOut')}
             aria-label={t(locale, 'header.zoomOut')}
           >
             <ZoomOutIcon size={13} />
           </button>
-          <span className="sf-zoom-readout sf-mono-num" aria-live="polite">
+          <span className="sf-zoom-readout sf-mono-num sf-header-hide-sm" aria-live="polite">
             {zoomLabel}
           </span>
           <button
             type="button"
-            className="sf-icon-btn"
+            className="sf-icon-btn sf-header-hide-sm"
             onClick={() => studioStore.setZoom(stepZoom(zoom, 1))}
             title={t(locale, 'header.zoomIn')}
             aria-label={t(locale, 'header.zoomIn')}
@@ -129,7 +130,7 @@ export function HeaderBar() {
           </button>
           <button
             type="button"
-            className={`sf-btn sf-mono-num${zoom === 1 ? ' is-active' : ''}`}
+            className={`sf-btn sf-mono-num sf-header-hide-sm${zoom === 1 ? ' is-active' : ''}`}
             onClick={() => studioStore.setZoom(1)}
             title={t(locale, 'header.zoom100')}
           >
@@ -144,13 +145,26 @@ export function HeaderBar() {
           aria-pressed={compareMode}
           onClick={() => studioStore.toggleCompareMode()}
           title={t(locale, 'header.compare')}
+          aria-label={t(locale, 'header.compare')}
         >
           <CompareIcon size={13} />
-          <span>{t(locale, 'header.compare')}</span>
+          <span className="sf-btn-label">{t(locale, 'header.compare')}</span>
         </button>
       </div>
 
       <div className="sf-header-right">
+        <button
+          type="button"
+          className="sf-btn sf-btn-outline"
+          onClick={() => studioStore.setActiveModal('fonts')}
+          title={t(locale, 'header.fonts')}
+          aria-label={t(locale, 'header.fonts')}
+          data-testid="header-fonts-btn"
+        >
+          <FontIcon size={13} />
+          <span className="sf-btn-label">{t(locale, 'header.fonts')}</span>
+        </button>
+
         <button
           type="button"
           className="sf-icon-btn"
@@ -178,16 +192,17 @@ export function HeaderBar() {
           className="sf-btn"
           onClick={handleReset}
           title={t(locale, 'header.reset')}
+          aria-label={t(locale, 'header.reset')}
         >
           <ResetIcon size={13} />
-          <span>{t(locale, 'header.reset')}</span>
+          <span className="sf-btn-label">{t(locale, 'header.reset')}</span>
         </button>
 
         <a
           href="https://github.com/fabioLiang/silverfix"
           target="_blank"
           rel="noopener noreferrer"
-          className="sf-icon-btn sf-header-link"
+          className="sf-icon-btn sf-header-link sf-header-hide-sm"
           title={t(locale, 'header.github')}
           aria-label={t(locale, 'header.github')}
         >

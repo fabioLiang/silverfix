@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { BUILTIN_PRESETS } from '@silverfix/core'
 import { ExifEditorPanel } from './components/ExifEditorPanel'
 import { ExportBar } from './components/ExportBar'
 import { FilmstripSidebar } from './components/FilmstripSidebar'
+import { FontManagerModal } from './components/FontManagerModal'
 import { FramePanel } from './components/FramePanel'
 import { HeaderBar } from './components/HeaderBar'
 import { CloseIcon, UploadIcon } from './components/Icons'
 import { InspectorPanel, PresetSelectorGrid } from './components/InspectorPanel'
 import { LiveCanvasViewport } from './components/LiveCanvasViewport'
+import { PresetManagerModal } from './components/PresetManagerModal'
 import { TemplateEditorPanel } from './components/TemplateEditorPanel'
 import { ToastContainer } from './components/ToastContainer'
 import { t } from './i18n'
 import { createPhotoItemFromFile, loadBuiltinSamples } from './services/samples'
+import { listLogos, listPresets, loadAndRegisterAllFonts } from './services/storage/asset-db'
 import { studioStore, useStudioStore } from './store/useStudioStore'
 import type { MobileSheetTab, PhotoItem } from './types/studio'
 
@@ -151,6 +155,44 @@ export default function App() {
     }
 
     void bootstrapSamples()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Initial mount: hydrate custom fonts, logos, and user presets from IndexedDB
+  useEffect(() => {
+    let cancelled = false
+
+    async function hydrateAssets() {
+      try {
+        const [fonts, logos, presets] = await Promise.all([
+          loadAndRegisterAllFonts(),
+          listLogos(),
+          listPresets(),
+        ])
+        if (cancelled) {
+          return
+        }
+        studioStore.setCustomFonts(fonts)
+        studioStore.setCustomLogos(logos)
+        studioStore.setUserPresets(presets)
+
+        const currentPresetId = studioStore.getState().activePresetId
+        if (
+          currentPresetId &&
+          !BUILTIN_PRESETS.some((p) => p.id === currentPresetId) &&
+          !presets.some((p) => p.id === currentPresetId)
+        ) {
+          studioStore.setActivePresetId(null)
+        }
+      } catch {
+        // Ignore IndexedDB failures in restricted browser modes
+      }
+    }
+
+    void hydrateAssets()
 
     return () => {
       cancelled = true
@@ -358,6 +400,8 @@ export default function App() {
         </div>
       )}
 
+      <FontManagerModal />
+      <PresetManagerModal />
       <ToastContainer />
     </div>
   )

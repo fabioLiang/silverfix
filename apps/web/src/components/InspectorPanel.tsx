@@ -5,6 +5,7 @@ import type { InspectorTab } from '../types/studio'
 import { ExifEditorPanel } from './ExifEditorPanel'
 import { ExportBar } from './ExportBar'
 import { FramePanel } from './FramePanel'
+import { SaveIcon } from './Icons'
 import { TemplateEditorPanel } from './TemplateEditorPanel'
 import { Tabs, type TabOption } from './ui/Tabs'
 
@@ -35,16 +36,37 @@ export function PresetSelectorGrid() {
   return (
     <div>
       <div className="sf-preset-header">
-        <span className="sf-eyebrow">{t(locale, 'presets.heading')}</span>
-        <span className="sf-eyebrow sf-mono-num">
-          {t(locale, 'presets.builtinCount', { count: BUILTIN_PRESETS.length })}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span className="sf-eyebrow">{t(locale, 'presets.heading')}</span>
+          <span className="sf-eyebrow sf-mono-num">
+            {userPresets.length > 0
+              ? t(locale, 'presets.totalCount', {
+                  builtin: BUILTIN_PRESETS.length,
+                  user: userPresets.length,
+                })
+              : t(locale, 'presets.builtinCount', { count: BUILTIN_PRESETS.length })}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          className="sf-link-btn"
+          onClick={() => studioStore.setActiveModal('presets')}
+          data-testid="manage-presets-btn"
+        >
+          <SaveIcon size={11} />
+          <span>{t(locale, 'presets.manageSave')}</span>
+        </button>
       </div>
+
       <div className="sf-preset-grid" role="listbox" aria-label={t(locale, 'presets.heading')}>
         {allPresets.map((preset) => {
           const active = activePresetId === preset.id
           const name = locale === 'zh-CN' ? preset.name : preset.nameEn || preset.name
-          const desc = locale === 'zh-CN' ? preset.description : preset.descriptionEn || preset.description
+          const desc =
+            locale === 'zh-CN' ? preset.description : preset.descriptionEn || preset.description
+          const isUser = preset.isBuiltin === false
+
           return (
             <button
               key={preset.id}
@@ -54,11 +76,18 @@ export function PresetSelectorGrid() {
               className="sf-preset-card"
               data-active={active}
               data-preset-id={preset.id}
-              title={desc}
+              title={desc || name}
               onClick={() => handleSelectPreset(preset)}
             >
               <span className="sf-preset-swatch" style={renderPresetSwatchStyle(preset)} />
               <span className="sf-preset-name">{name}</span>
+              {isUser && (
+                <span
+                  className="sf-preset-user-dot"
+                  title={t(locale, 'presets.userBadge')}
+                  aria-label={t(locale, 'presets.userBadge')}
+                />
+              )}
             </button>
           )
         })}
