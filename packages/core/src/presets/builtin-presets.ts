@@ -1,7 +1,7 @@
 import { createDefaultFieldOverrides } from '../exif'
 import type { FrameConfig, WatermarkPreset } from '../types'
 
-const DEFAULT_FONT_STACK = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+const DEFAULT_FONT_STACK = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
 
 /**
  * Returns a fresh default FrameConfig matching the Classic Blur aesthetic.

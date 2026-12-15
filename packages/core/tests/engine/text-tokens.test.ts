@@ -359,5 +359,56 @@ describe('Template Token Slots & Compositor Rendering', () => {
     const withoutExif = resolveTemplateSlots('{LensModel}', font, {}, config, false, null)
     expect(withoutExif).toEqual([{ type: 'text', text: 'Fallback 50mm', font }])
   })
+
+  it('honors fieldOverrides.Make custom image and visible=false in split-bar mode', async () => {
+    const { factory } = createMockCanvasFactory()
+    const config = createDefaultFrameConfig()
+    config.layoutMode = 'split-bar'
+    config.backgroundMode = 'solid'
+    config.solidColor = '#ffffff'
+    config.mainImageWidthRate = 100
+    config.radiusEnabled = false
+    config.shadowEnabled = false
+
+    const requestedUrls: string[] = []
+    const trackingLoader = async (url: string) => {
+      requestedUrls.push(url)
+      return { width: 120, height: 40 } as unknown as ImageDrawable
+    }
+    const mockPhoto = { width: 1600, height: 1200 } as unknown as ImageDrawable
+
+    // 1. Custom logo URL on Make overrides default brand logo
+    config.fieldOverrides.Make = {
+      ...config.fieldOverrides.Make,
+      enabled: true,
+      forceOverride: true,
+      type: 'image',
+      value: 'data:image/png;base64,CUSTOM',
+      darkImageUrl: 'data:image/png;base64,CUSTOM',
+      lightImageUrl: 'data:image/png;base64,CUSTOM',
+    }
+    await renderWatermark(
+      mockPhoto,
+      { Make: 'Sony', Model: 'ILCE-7M4' },
+      config,
+      { format: 'image/jpeg', quality: 90, canvasFactory: factory, assetLoader: trackingLoader },
+    )
+    expect(requestedUrls).toContain('data:image/png;base64,CUSTOM')
+    expect(requestedUrls).not.toContain('logos/sony-dark.svg')
+
+    // 2. visible=false hides brand logo completely in split-bar
+    requestedUrls.length = 0
+    config.fieldOverrides.Make = {
+      ...config.fieldOverrides.Make,
+      visible: false,
+    }
+    await renderWatermark(
+      mockPhoto,
+      { Make: 'Sony', Model: 'ILCE-7M4' },
+      config,
+      { format: 'image/jpeg', quality: 90, canvasFactory: factory, assetLoader: trackingLoader },
+    )
+    expect(requestedUrls).toEqual([])
+  })
 })
 

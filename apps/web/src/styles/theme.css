@@ -1,0 +1,143 @@
+/* Self-hosted IBM Plex typography (Zero external CDN, zero Inter/Geist/Roboto) */
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../assets/fonts/ibm-plex-sans-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../assets/fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../assets/fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../assets/fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
+}
+
+/* Default Dark Theme: Merged Direction C (18% Neutral Matte Gray) + Direction A (Contact Sheet) */
+:root {
+  color-scheme: dark;
+
+  --sf-bg-canvas: #1F2022;
+  --sf-bg-panel: #28292C;
+  --sf-bg-elevated: #2F3034;
+  --sf-bg-input: #1B1C1E;
+  --sf-bg-hover: #35363B;
+  --sf-bg-active: #3D3E44;
+
+  --sf-border: #35363A;
+  --sf-border-subtle: #2E2F34;
+  --sf-border-strong: #4A4C52;
+
+  --sf-text-primary: #EAECEF;
+  --sf-text-secondary: #B4B7BF;
+  --sf-text-muted: #84878F;
+
+  --sf-accent-bg: #EAECEF;
+  --sf-accent-bg-hover: #FFFFFF;
+  --sf-accent-text: #141517;
+
+  --sf-status-ok: #4ADE80;
+  --sf-status-warn: #E5A04B;
+  --sf-status-error: #F87171;
+
+  --sf-slider-track: #3B3D43;
+  --sf-slider-fill: #9EA2AC;
+  --sf-slider-thumb: #EAECEF;
+
+  --sf-hud-bg: rgba(27, 28, 30, 0.92);
+  --sf-scrim: rgba(18, 19, 21, 0.78);
+  --sf-curtain-line: #EAECEF;
+  --sf-shadow-elevated: 0 8px 24px rgba(0, 0, 0, 0.44);
+  --sf-checker-a: #242528;
+  --sf-checker-b: #1D1E20;
+
+  --sf-font-sans: 'IBM Plex Sans', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --sf-font-mono: 'IBM Plex Mono', 'Noto Sans Mono CJK SC', ui-monospace, SFMono-Regular, monospace;
+
+  --sf-radius-xs: 2px;
+  --sf-radius-sm: 3px;
+  --sf-radius-md: 4px;
+
+  --sf-space-1: 4px;
+  --sf-space-2: 8px;
+  --sf-space-3: 12px;
+  --sf-space-4: 16px;
+
+  --sf-header-h: 42px;
+  --sf-filmstrip-w: 228px;
+  --sf-inspector-w: 316px;
+}
+
+/* Light Theme: Direction B (Swiss Editorial / Warm Archival Museum Paper) */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --sf-bg-canvas: #ECEAE4;
+  --sf-bg-panel: #F8F7F4;
+  --sf-bg-elevated: #FFFFFF;
+  --sf-bg-input: #EFECE6;
+  --sf-bg-hover: #EAE6DF;
+  --sf-bg-active: #E0DBD2;
+
+  --sf-border: #DAD6CE;
+  --sf-border-subtle: #E6E2DA;
+  --sf-border-strong: #BEB9AF;
+
+  --sf-text-primary: #161615;
+  --sf-text-secondary: #494742;
+  --sf-text-muted: #78756E;
+
+  --sf-accent-bg: #161615;
+  --sf-accent-bg-hover: #2C2B29;
+  --sf-accent-text: #F8F7F4;
+
+  --sf-status-ok: #15803D;
+  --sf-status-warn: #B45309;
+  --sf-status-error: #DC2626;
+
+  --sf-slider-track: #D2CEC5;
+  --sf-slider-fill: #494742;
+  --sf-slider-thumb: #161615;
+
+  --sf-hud-bg: rgba(248, 247, 244, 0.94);
+  --sf-scrim: rgba(236, 234, 228, 0.84);
+  --sf-curtain-line: #161615;
+  --sf-shadow-elevated: 0 8px 24px rgba(22, 22, 21, 0.14);
+  --sf-checker-a: #E6E3DC;
+  --sf-checker-b: #EFECE6;
+}

@@ -1,0 +1,105 @@
+import { BUILTIN_PRESETS, type WatermarkPreset } from '@silverfix/core'
+import { t } from '../i18n'
+import { studioStore, useStudioStore } from '../store/useStudioStore'
+import type { InspectorTab } from '../types/studio'
+import { ExifEditorPanel } from './ExifEditorPanel'
+import { ExportBar } from './ExportBar'
+import { FramePanel } from './FramePanel'
+import { TemplateEditorPanel } from './TemplateEditorPanel'
+import { Tabs, type TabOption } from './ui/Tabs'
+
+function renderPresetSwatchStyle(preset: WatermarkPreset) {
+  if (preset.config.backgroundMode === 'blur') {
+    return {
+      background: 'linear-gradient(135deg, #4b5563 0%, #1f2937 100%)',
+    }
+  }
+  return {
+    backgroundColor: preset.config.solidColor || '#ffffff',
+  }
+}
+
+export function PresetSelectorGrid() {
+  const locale = useStudioStore((s) => s.locale)
+  const activePresetId = useStudioStore((s) => s.activePresetId)
+  const userPresets = useStudioStore((s) => s.userPresets)
+
+  const allPresets = [...BUILTIN_PRESETS, ...userPresets]
+
+  const handleSelectPreset = (preset: WatermarkPreset) => {
+    studioStore.applyPreset(preset)
+    const displayName = locale === 'zh-CN' ? preset.name : preset.nameEn || preset.name
+    studioStore.pushToast('info', t(locale, 'toast.presetApplied', { name: displayName }))
+  }
+
+  return (
+    <div>
+      <div className="sf-preset-header">
+        <span className="sf-eyebrow">{t(locale, 'presets.heading')}</span>
+        <span className="sf-eyebrow sf-mono-num">
+          {t(locale, 'presets.builtinCount', { count: BUILTIN_PRESETS.length })}
+        </span>
+      </div>
+      <div className="sf-preset-grid" role="listbox" aria-label={t(locale, 'presets.heading')}>
+        {allPresets.map((preset) => {
+          const active = activePresetId === preset.id
+          const name = locale === 'zh-CN' ? preset.name : preset.nameEn || preset.name
+          const desc = locale === 'zh-CN' ? preset.description : preset.descriptionEn || preset.description
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              role="option"
+              aria-selected={active}
+              className="sf-preset-card"
+              data-active={active}
+              data-preset-id={preset.id}
+              title={desc}
+              onClick={() => handleSelectPreset(preset)}
+            >
+              <span className="sf-preset-swatch" style={renderPresetSwatchStyle(preset)} />
+              <span className="sf-preset-name">{name}</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+export function InspectorPanel() {
+  const locale = useStudioStore((s) => s.locale)
+  const inspectorTab = useStudioStore((s) => s.inspectorTab)
+
+  const tabs: ReadonlyArray<TabOption<InspectorTab>> = [
+    { id: 'frame', label: t(locale, 'tabs.frame') },
+    { id: 'templates', label: t(locale, 'tabs.templates') },
+    { id: 'exif', label: t(locale, 'tabs.exif') },
+  ]
+
+  return (
+    <aside className="sf-inspector" aria-label="Studio Inspector">
+      <PresetSelectorGrid />
+
+      <Tabs
+        tabs={tabs}
+        activeTab={inspectorTab}
+        onChange={(tab) => studioStore.setInspectorTab(tab)}
+        ariaLabel="Inspector Sections"
+      />
+
+      <div
+        id={`sf-tabpanel-${inspectorTab}`}
+        role="tabpanel"
+        aria-labelledby={`sf-tab-${inspectorTab}`}
+        className="sf-inspector-body"
+      >
+        {inspectorTab === 'frame' && <FramePanel />}
+        {inspectorTab === 'templates' && <TemplateEditorPanel />}
+        {inspectorTab === 'exif' && <ExifEditorPanel />}
+      </div>
+
+      <ExportBar />
+    </aside>
+  )
+}

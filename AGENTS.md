@@ -12,7 +12,7 @@ For deep-dive formulas and milestone ticket status, also see [ARCHITECTURE.md](.
 ### 1.1 Runtime Pipeline
 
 ```text
-Browser UI (React 19 + Tailwind + Zustand)
+Browser UI (React 19 + Vanilla CSS Design Tokens + useSyncExternalStore)
   ├── Persistence: IndexedDB (custom fonts / logos / presets) + localStorage (active FrameConfig)
   ├── Preview Web Worker (debounced latest-wins queue, maxPreviewEdge <= 1600px, < 50ms target)
   └── Export Worker Pool (concurrency = min(hardwareConcurrency, 4), full resolution)
@@ -26,7 +26,7 @@ Browser UI (React 19 + Tailwind + Zustand)
     5. Final Encoder: JPEG (quality 1–100) / PNG / WebP Blob
         │
         ▼
-  Export Adapters: Single File Download | JSZip Archive | File System Access Directory Write
+  Export Adapters: Single File Download | Pure-TS PKZIP Archive | File System Access Directory Write
 ```
 
 ### 1.2 Monorepo Structure & Reuse Boundaries
@@ -46,9 +46,11 @@ silverfix/
 │       └── tests/           # Vitest unit suites (engine + exif)
 ├── apps/
 │   ├── web/                 # @silverfix/web — Darkroom 3-pane studio UI + Workers + PWA
-│   │   └── public/          # logos/ (32 dark/light brand SVGs), samples/ (EXIF JPEGs), fonts/
+│   │   ├── public/          # logos/ (32 dark/light brand SVGs), samples/ (EXIF JPEGs), icons/, manifest, sw.js
+│   │   └── src/assets/      # Self-hosted IBM Plex Sans & Mono .woff2 assets
 │   └── desktop/             # [Phase 2] Tauri v2 lightweight native wrapper reusing apps/web
 ├── ARCHITECTURE.md          # Detailed product & technical design reference
+├── DESIGN_SYSTEM.md         # Visual direction & CSS Design Token lock
 ├── AGENTS.md                # This master agent guide
 └── README.md                # Bilingual overview, roadmap, and acknowledgments
 ```
@@ -65,7 +67,7 @@ silverfix/
 ### 2.1 Tech Stack
 - **Monorepo**: `pnpm@12.21.0` workspace + TypeScript `strict: true` (`tsconfig.base.json`)
 - **Core Kernel (`packages/core`)**: Pure TypeScript, `exifr`, Vitest (`node` environment)
-- **Web Studio (`apps/web`)**: React 19, Vite 6, Tailwind CSS, Zustand, Radix UI primitives, `jszip`, `vite-plugin-pwa`
+- **Web Studio (`apps/web`)**: React 19, Vite 6, Vanilla CSS Design Tokens (`src/styles/theme.css`), `useSyncExternalStore` reactive store, bundled self-hosted IBM Plex `.woff2` typography, pure-TS PKZIP writer, native Web App Manifest & Service Worker PWA
 
 ### 2.2 Rendering & Layout Invariants
 - **Single-Pass Lossless Compositing**: Never encode intermediate JPEGs for the photo or background during assembly; draw directly from decoded `ImageDrawable` onto the destination canvas and encode once at export (`image/jpeg`, `image/png`, `image/webp`).

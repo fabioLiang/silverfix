@@ -1,356 +1,364 @@
-import { useEffect, useState } from 'react'
-import {
-  BUILTIN_PRESETS,
-  createDefaultAssetLoader,
-  parseExifFromBuffer,
-  renderWatermark,
-  type ParsedExifResult,
-} from '@silverfix/core'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ExifEditorPanel } from './components/ExifEditorPanel'
+import { ExportBar } from './components/ExportBar'
+import { FilmstripSidebar } from './components/FilmstripSidebar'
+import { FramePanel } from './components/FramePanel'
+import { HeaderBar } from './components/HeaderBar'
+import { CloseIcon, UploadIcon } from './components/Icons'
+import { InspectorPanel, PresetSelectorGrid } from './components/InspectorPanel'
+import { LiveCanvasViewport } from './components/LiveCanvasViewport'
+import { TemplateEditorPanel } from './components/TemplateEditorPanel'
+import { ToastContainer } from './components/ToastContainer'
+import { t } from './i18n'
+import { createPhotoItemFromFile, loadBuiltinSamples } from './services/samples'
+import { studioStore, useStudioStore } from './store/useStudioStore'
+import type { MobileSheetTab, PhotoItem } from './types/studio'
 
-interface ShowcaseCase {
-  id: string
-  title: string
-  sampleFile: string
-  presetId: string
-  note: string
-}
+const ACCEPTED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const ACCEPTED_IMAGE_EXT = /\.(jpe?g|png|webp)$/i
 
-interface RenderedCard extends ShowcaseCase {
-  imageUrl: string
-  width: number
-  height: number
-  originalWidth: number
-  originalHeight: number
-  renderMs: number
-  exif: ParsedExifResult
-  presetName: string
-  presetNameEn: string
-}
-
-const SHOWCASE_CASES: ShowcaseCase[] = [
-  {
-    id: 'sony-classic-blur',
-    title: 'Sony Sunset · Classic Blur Centered',
-    sampleFile: 'samples/sample-sunset-sony.jpg',
-    presetId: 'classic-blur',
-    note: '3-Pass BoxBlur + 自适应蒙层 + Sony α7M4 矢量徽标',
-  },
-  {
-    id: 'canon-cinema-landscape',
-    title: 'Canon Portrait · Cinema Landscape (竖转横)',
-    sampleFile: 'samples/sample-portrait-canon.jpg',
-    presetId: 'cinema-landscape',
-    note: '竖图自动扩展横向画布 + Canon 品牌前缀去重',
-  },
-  {
-    id: 'nikon-night-blur',
-    title: 'Nikon Night · Adaptive Dark Blur',
-    sampleFile: 'samples/sample-night-nikon.jpg',
-    presetId: 'classic-blur',
-    note: '暗调夜景自适应亮度蒙层 + NIKON Z 6_2 -> ℤ 6 II',
-  },
-  {
-    id: 'canon-gallery-white',
-    title: 'Canon Portrait · Gallery White',
-    sampleFile: 'samples/sample-portrait-canon.jpg',
-    presetId: 'gallery-white',
-    note: '纯白相纸装裱 + ITU-R BT.709 深色墨迹与暗色徽标自动反色',
-  },
-  {
-    id: 'sony-split-white',
-    title: 'Sony Sunset · Master Split White',
-    sampleFile: 'samples/sample-sunset-sony.jpg',
-    presetId: 'master-split-white',
-    note: '经典徕卡/小米风无边框纯白左右双栏',
-  },
-  {
-    id: 'nikon-split-dark',
-    title: 'Nikon Night · Master Split Dark',
-    sampleFile: 'samples/sample-night-nikon.jpg',
-    presetId: 'master-split-dark',
-    note: '经典暗房炭黑左右双栏 + 浅色矢量徽标与分割线',
-  },
-]
-
-function joinBase(base: string, rel: string): string {
-  const b = base.endsWith('/') ? base : `${base}/`
-  const r = rel.startsWith('/') ? rel.slice(1) : rel
-  return `${b}${r}`
-}
-
-async function decodeImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
-  const url = URL.createObjectURL(blob)
-  try {
-    return await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image()
-      img.onload = () => resolve(img)
-      img.onerror = () => reject(new Error('Failed to decode sample JPEG'))
-      img.src = url
-    })
-  } finally {
-    URL.revokeObjectURL(url)
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false
   }
+  const tag = target.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+    return true
+  }
+  return target.isContentEditable
+}
+
+function isSupportedImageFile(file: File): boolean {
+  if (file.type && ACCEPTED_IMAGE_MIME.has(file.type.toLowerCase())) {
+    return true
+  }
+  return ACCEPTED_IMAGE_EXT.test(file.name)
 }
 
 export default function App() {
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [errorMsg, setErrorMsg] = useState<string>('')
-  const [cards, setCards] = useState<RenderedCard[]>([])
+  const locale = useStudioStore((s) => s.locale)
+  const mobileSheet = useStudioStore((s) => s.mobileSheet)
+  const hasSelectedPhoto = useStudioStore((s) => s.selectedPhotoId !== null)
 
-  useEffect(() => {
-    let cancelled = false
-    const createdUrls: string[] = []
+  const [samplesLoaded, setSamplesLoaded] = useState(false)
+  const [initialRenderDone, setInitialRenderDone] = useState(false)
+  const [loadingSamples, setLoadingSamples] = useState(false)
+  const [globalDragOver, setGlobalDragOver] = useState(false)
+  const dragCounterRef = useRef(0)
 
-    async function runShowcase() {
-      try {
-        const baseUrl = import.meta.env.BASE_URL || '/'
-        const assetLoader = createDefaultAssetLoader(baseUrl)
+  const appReady = samplesLoaded && initialRenderDone
 
-        const sampleCache = new Map<
-          string,
-          { exif: ParsedExifResult; img: HTMLImageElement }
-        >()
+  const handleImportFiles = useCallback(
+    async (fileList: FileList | File[]) => {
+      const files = Array.from(fileList).filter(isSupportedImageFile)
+      if (files.length === 0) {
+        studioStore.pushToast('error', t(locale, 'toast.importUnsupported'))
+        return
+      }
 
-        const results: RenderedCard[] = []
-
-        for (const item of SHOWCASE_CASES) {
-          let loaded = sampleCache.get(item.sampleFile)
-          if (!loaded) {
-            const resp = await fetch(joinBase(baseUrl, item.sampleFile))
-            if (!resp.ok) {
-              throw new Error(`HTTP ${resp.status} loading ${item.sampleFile}`)
-            }
-            const buf = await resp.arrayBuffer()
-            const exif = await parseExifFromBuffer(buf)
-            const img = await decodeImageFromBlob(new Blob([buf], { type: 'image/jpeg' }))
-            loaded = { exif, img }
-            sampleCache.set(item.sampleFile, loaded)
-          }
-
-          const preset = BUILTIN_PRESETS.find((p) => p.id === item.presetId)
-          if (!preset) {
-            throw new Error(`Preset not found: ${item.presetId}`)
-          }
-
-          const rendered = await renderWatermark(loaded.img, loaded.exif.normalized, preset.config, {
-            format: 'image/jpeg',
-            quality: 94,
-            maxPreviewEdge: 1400,
-            assetBaseUrl: baseUrl,
-            assetLoader,
-          })
-
-          const outUrl = URL.createObjectURL(rendered.blob)
-          createdUrls.push(outUrl)
-
-          results.push({
-            ...item,
-            imageUrl: outUrl,
-            width: rendered.width,
-            height: rendered.height,
-            originalWidth: rendered.originalWidth,
-            originalHeight: rendered.originalHeight,
-            renderMs: rendered.renderMs,
-            exif: loaded.exif,
-            presetName: preset.name,
-            presetNameEn: preset.nameEn,
-          })
+      const imported: PhotoItem[] = []
+      for (const file of files) {
+        try {
+          const item = await createPhotoItemFromFile(file, file.name, false)
+          imported.push(item)
+        } catch {
+          // Skip unreadable image file
         }
+      }
 
-        if (!cancelled) {
-          setCards(results)
-          setStatus('ready')
+      if (imported.length > 0) {
+        studioStore.addPhotos(imported, true)
+        studioStore.pushToast(
+          'success',
+          t(locale, 'toast.photosImported', { count: imported.length }),
+        )
+      } else {
+        studioStore.pushToast('error', t(locale, 'toast.importUnsupported'))
+      }
+    },
+    [locale],
+  )
+
+  const handleLoadSamples = useCallback(
+    async (silentToast = false): Promise<void> => {
+      setLoadingSamples(true)
+      try {
+        const samples = await loadBuiltinSamples(import.meta.env.BASE_URL || '/')
+        if (samples.length > 0) {
+          studioStore.addPhotos(samples, studioStore.getState().selectedPhotoId === null)
+          if (!silentToast) {
+            studioStore.pushToast(
+              'success',
+              t(studioStore.getState().locale, 'toast.samplesLoaded', { count: samples.length }),
+            )
+          }
         }
       } catch (err) {
-        if (!cancelled) {
-          setErrorMsg(err instanceof Error ? err.message : String(err))
-          setStatus('error')
+        const msg = err instanceof Error ? err.message : String(err)
+        studioStore.pushToast(
+          'error',
+          t(studioStore.getState().locale, 'toast.samplesFailed', { error: msg }),
+        )
+      } finally {
+        setLoadingSamples(false)
+      }
+    },
+    [],
+  )
+
+  // Initial mount: auto-load built-in sample photos
+  useEffect(() => {
+    let cancelled = false
+
+    async function bootstrapSamples() {
+      if (studioStore.getState().photos.length === 0) {
+        setLoadingSamples(true)
+        try {
+          const samples = await loadBuiltinSamples(import.meta.env.BASE_URL || '/')
+          if (cancelled) {
+            for (const item of samples) {
+              if (item.objectUrl.startsWith('blob:')) {
+                URL.revokeObjectURL(item.objectUrl)
+              }
+            }
+            return
+          }
+          if (studioStore.getState().photos.length === 0 && samples.length > 0) {
+            studioStore.addPhotos(samples, true)
+          }
+          setSamplesLoaded(true)
+          if (samples.length === 0) {
+            setInitialRenderDone(true)
+          }
+        } catch (err) {
+          if (!cancelled) {
+            const msg = err instanceof Error ? err.message : String(err)
+            studioStore.pushToast(
+              'error',
+              t(studioStore.getState().locale, 'toast.samplesFailed', { error: msg }),
+            )
+            setSamplesLoaded(true)
+            setInitialRenderDone(true)
+          }
+        } finally {
+          if (!cancelled) {
+            setLoadingSamples(false)
+          }
         }
+      } else {
+        setSamplesLoaded(true)
       }
     }
 
-    runShowcase()
+    void bootstrapSamples()
 
     return () => {
       cancelled = true
-      for (const u of createdUrls) {
-        URL.revokeObjectURL(u)
-      }
     }
   }, [])
 
+  // Safety guard: if photos were cleared before initial render completed
+  useEffect(() => {
+    if (samplesLoaded && !hasSelectedPhoto && !initialRenderDone) {
+      setInitialRenderDone(true)
+    }
+  }, [samplesLoaded, hasSelectedPhoto, initialRenderDone])
+
+  // Global keyboard shortcuts: Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z, \, Escape
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && studioStore.getState().mobileSheet !== 'none') {
+        e.preventDefault()
+        studioStore.setMobileSheet('none')
+        return
+      }
+
+      if (isEditableElement(e.target)) {
+        return
+      }
+
+      const mod = e.metaKey || e.ctrlKey
+      if (mod && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        if (e.shiftKey) {
+          if (studioStore.redo()) {
+            studioStore.pushToast('info', t(studioStore.getState().locale, 'toast.redone'))
+          }
+        } else if (studioStore.undo()) {
+          studioStore.pushToast('info', t(studioStore.getState().locale, 'toast.undone'))
+        }
+        return
+      }
+
+      if (mod && e.key.toLowerCase() === 'y') {
+        e.preventDefault()
+        if (studioStore.redo()) {
+          studioStore.pushToast('info', t(studioStore.getState().locale, 'toast.redone'))
+        }
+        return
+      }
+
+      if (!mod && !e.altKey && e.key === '\\') {
+        if (studioStore.getState().selectedPhotoId) {
+          e.preventDefault()
+          studioStore.toggleCompareMode()
+        }
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
+
+  // Global file drag & drop overlay
+  useEffect(() => {
+    const handleDragEnter = (e: DragEvent) => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        e.preventDefault()
+        dragCounterRef.current += 1
+        setGlobalDragOver(true)
+      }
+    }
+
+    const handleDragOver = (e: DragEvent) => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        e.preventDefault()
+      }
+    }
+
+    const handleDragLeave = (e: DragEvent) => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        dragCounterRef.current = Math.max(0, dragCounterRef.current - 1)
+        if (dragCounterRef.current === 0) {
+          setGlobalDragOver(false)
+        }
+      }
+    }
+
+    const handleDrop = (e: DragEvent) => {
+      if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
+        e.preventDefault()
+        dragCounterRef.current = 0
+        setGlobalDragOver(false)
+        void handleImportFiles(e.dataTransfer.files)
+      } else {
+        dragCounterRef.current = 0
+        setGlobalDragOver(false)
+      }
+    }
+
+    window.addEventListener('dragenter', handleDragEnter)
+    window.addEventListener('dragover', handleDragOver)
+    window.addEventListener('dragleave', handleDragLeave)
+    window.addEventListener('drop', handleDrop)
+    return () => {
+      window.removeEventListener('dragenter', handleDragEnter)
+      window.removeEventListener('dragover', handleDragOver)
+      window.removeEventListener('dragleave', handleDragLeave)
+      window.removeEventListener('drop', handleDrop)
+    }
+  }, [handleImportFiles])
+
+  const handleInitialRenderComplete = useCallback(() => {
+    setInitialRenderDone(true)
+  }, [])
+
+  const mobileTabs: ReadonlyArray<{ id: Exclude<MobileSheetTab, 'none'>; label: string }> = [
+    { id: 'presets', label: t(locale, 'mobile.presets') },
+    { id: 'frame', label: t(locale, 'mobile.frame') },
+    { id: 'templates', label: t(locale, 'mobile.templates') },
+    { id: 'exif', label: t(locale, 'mobile.exif') },
+    { id: 'export', label: t(locale, 'mobile.export') },
+  ]
+
   return (
-    <div
-      data-m1-status={status}
-      style={{
-        minHeight: '100vh',
-        backgroundColor: '#0C0D10',
-        color: '#ECEEF2',
-        fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-        padding: '28px 32px 48px',
-        boxSizing: 'border-box',
-      }}
-    >
-      <header
-        style={{
-          maxWidth: '1440px',
-          margin: '0 auto 24px',
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '12px',
-          borderBottom: '1px solid #23262F',
-          paddingBottom: '18px',
-        }}
-      >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px' }}>
-            <span style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '-0.02em' }}>
-              SilverFix
-            </span>
-            <span style={{ fontSize: '13px', color: '#E5A04B', fontWeight: 600 }}>
-              M1 Core Engine Visual Showcase
-            </span>
+    <div className="sf-app-shell" data-app-ready={appReady ? 'true' : 'false'}>
+      <HeaderBar />
+
+      <div className="sf-workbench">
+        <FilmstripSidebar
+          onImportFiles={handleImportFiles}
+          onLoadSamples={() => handleLoadSamples(false)}
+          loadingSamples={loadingSamples}
+        />
+
+        <LiveCanvasViewport
+          onImportFiles={handleImportFiles}
+          onLoadSamples={() => handleLoadSamples(false)}
+          onInitialRenderComplete={handleInitialRenderComplete}
+          loadingSamples={loadingSamples}
+        />
+
+        <InspectorPanel />
+      </div>
+
+      {mobileSheet !== 'none' && (
+        <div
+          className="sf-mobile-sheet-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              studioStore.setMobileSheet('none')
+            }
+          }}
+        >
+          <div className="sf-mobile-sheet" role="dialog" aria-modal="true">
+            <div className="sf-dialog-header">
+              <span className="sf-eyebrow">
+                {mobileTabs.find((tab) => tab.id === mobileSheet)?.label}
+              </span>
+              <button
+                type="button"
+                className="sf-icon-btn"
+                aria-label={t(locale, 'mobile.close')}
+                onClick={() => studioStore.setMobileSheet('none')}
+              >
+                <CloseIcon size={12} />
+              </button>
+            </div>
+            <div className="sf-inspector-body">
+              {mobileSheet === 'presets' && <PresetSelectorGrid />}
+              {mobileSheet === 'frame' && <FramePanel />}
+              {mobileSheet === 'templates' && <TemplateEditorPanel />}
+              {mobileSheet === 'exif' && <ExifEditorPanel />}
+              {mobileSheet === 'export' && <ExportBar />}
+            </div>
           </div>
-          <p style={{ margin: '6px 0 0', fontSize: '13px', color: '#9CA3AF' }}>
-            100% 浏览器本地 Canvas2D 单次无损合成 · 实时实测 6 组自带真实 EXIF 样片输出
-          </p>
-        </div>
-
-        <div
-          style={{
-            fontSize: '12px',
-            padding: '6px 12px',
-            borderRadius: '6px',
-            backgroundColor: '#14161B',
-            border: '1px solid #23262F',
-            color: status === 'ready' ? '#4ADE80' : status === 'error' ? '#F87171' : '#E5A04B',
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        >
-          {status === 'ready'
-            ? `READY · ${cards.length}/6 Rendered`
-            : status === 'error'
-              ? `ERROR · ${errorMsg}`
-              : 'Rendering sample pipeline...'}
-        </div>
-      </header>
-
-      {status === 'error' && (
-        <div
-          style={{
-            maxWidth: '1440px',
-            margin: '0 auto 20px',
-            padding: '14px 16px',
-            borderRadius: '8px',
-            backgroundColor: 'rgba(248,113,113,0.12)',
-            border: '1px solid rgba(248,113,113,0.35)',
-            color: '#FCA5A5',
-            fontSize: '13px',
-          }}
-        >
-          {errorMsg}
         </div>
       )}
 
-      <main
-        style={{
-          maxWidth: '1440px',
-          margin: '0 auto',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))',
-          gap: '22px',
-        }}
-      >
-        {cards.map((card) => (
-          <article
-            key={card.id}
-            data-showcase-card={card.id}
-            style={{
-              backgroundColor: '#14161B',
-              border: '1px solid #23262F',
-              borderRadius: '12px',
-              overflow: 'hidden',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            <div
-              style={{
-                backgroundColor: '#08090B',
-                padding: '16px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minHeight: '320px',
-              }}
+      <nav className="sf-mobile-dock" aria-label="Mobile Studio Controls">
+        {mobileTabs.map((tab) => {
+          const active = mobileSheet === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              className="sf-mobile-dock-btn"
+              data-active={active}
+              onClick={() => studioStore.setMobileSheet(active ? 'none' : tab.id)}
             >
-              <img
-                src={card.imageUrl}
-                alt={card.title}
-                style={{
-                  maxWidth: '100%',
-                  maxHeight: '420px',
-                  objectFit: 'contain',
-                  display: 'block',
-                }}
-              />
-            </div>
+              {tab.label}
+            </button>
+          )
+        })}
+      </nav>
 
-            <div style={{ padding: '14px 16px', borderTop: '1px solid #23262F' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '8px',
-                  marginBottom: '6px',
-                }}
-              >
-                <strong style={{ fontSize: '14px', color: '#ECEEF2' }}>{card.title}</strong>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    color: '#E5A04B',
-                    backgroundColor: 'rgba(229,160,75,0.12)',
-                    padding: '2px 8px',
-                    borderRadius: '4px',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {card.presetName} · {card.renderMs}ms
-                </span>
-              </div>
+      {globalDragOver && (
+        <div className="sf-drop-overlay" aria-live="polite">
+          <div className="sf-drop-overlay-box">
+            <UploadIcon size={24} />
+            <h2 className="sf-viewport-empty-title" style={{ marginTop: '10px' }}>
+              {t(locale, 'viewport.dropTitle')}
+            </h2>
+            <p className="sf-viewport-empty-desc" style={{ marginTop: '6px' }}>
+              {t(locale, 'viewport.dropDesc')}
+            </p>
+          </div>
+        </div>
+      )}
 
-              <div style={{ fontSize: '12px', color: '#9CA3AF', marginBottom: '8px' }}>
-                {card.note}
-              </div>
-
-              <div
-                style={{
-                  fontSize: '11px',
-                  color: '#71717A',
-                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                  fontVariantNumeric: 'tabular-nums',
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: '10px',
-                }}
-              >
-                <span>
-                  Orig: {card.originalWidth}×{card.originalHeight} → Out: {card.width}×{card.height}
-                </span>
-                <span>
-                  EXIF: {card.exif.normalized.Make} / {card.exif.normalized.Model} ·{' '}
-                  {card.exif.normalized.FocalLengthIn35mmFormat}mm f/{card.exif.normalized.FNumber}{' '}
-                  {card.exif.normalized.ExposureTime}s ISO{card.exif.normalized.ISO}
-                </span>
-              </div>
-            </div>
-          </article>
-        ))}
-      </main>
+      <ToastContainer />
     </div>
   )
 }

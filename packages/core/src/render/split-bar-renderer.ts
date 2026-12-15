@@ -237,8 +237,21 @@ export async function renderSplitBar({
   let brandDrawable: ImageDrawable | null = null
   let baseLogoW = 0
   let baseLogoH = 0
-  if (config.splitBar.showBrandLogo && brandInfo) {
-    const logoPath = !isDarkBg ? brandInfo.darkLogoPath : brandInfo.lightLogoPath
+  if (config.splitBar.showBrandLogo) {
+    const makeOverride = config.fieldOverrides?.Make
+    let logoPath = ''
+    if (makeOverride?.visible === false) {
+      logoPath = ''
+    } else if (makeOverride?.enabled && makeOverride.type === 'image') {
+      logoPath = (
+        !isDarkBg
+          ? makeOverride.darkImageUrl || makeOverride.lightImageUrl || makeOverride.value
+          : makeOverride.lightImageUrl || makeOverride.darkImageUrl || makeOverride.value
+      ).trim()
+    } else if (brandInfo) {
+      logoPath = !isDarkBg ? brandInfo.darkLogoPath : brandInfo.lightLogoPath
+    }
+
     if (logoPath) {
       const loaded = await loadAsset(logoPath)
       if (loaded) {
