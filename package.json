@@ -1,0 +1,14 @@
+{
+  "name": "silverfix",
+  "private": true,
+  "version": "0.1.0",
+  "description": "SilverFix — Open-source pure-frontend online photo EXIF watermark & frame studio",
+  "license": "MIT",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "dev": "pnpm --filter @silverfix/web dev",
+    "build": "pnpm --filter @silverfix/core build && pnpm --filter @silverfix/web build",
+    "test": "pnpm --filter @silverfix/core test",
+    "typecheck": "pnpm -r typecheck"
+  }
+}
