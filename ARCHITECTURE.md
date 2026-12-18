@@ -66,4 +66,12 @@ User Browser (React + Zustand UI)
 
 1. `@silverfix/core` MUST remain strictly framework-agnostic and free of React, Zustand, IndexedDB, or DOM global assumptions.
 2. All `apps/web` public static asset lookups MUST resolve via `import.meta.env.BASE_URL` so both `/` and GitHub Pages `/silverfix/` subpaths work identically.
-3. All exported presets MUST carry `schemaVersion: 1` and pass `validatePresetJson` before entering application state.
+3. All exported presets MUST carry `schemaVersion: 1` (or backward-compatible `2` in v2.0) and pass `validatePresetJson` before entering application state.
+
+## 5. v2.0 Architecture Evolution (M5 – M7)
+
+SilverFix v2.0 extends the pure-frontend kernel without breaking v1.0 presets (`schemaVersion: 1 | 2`) or inflating the initial bundle. Full benchmark matrices, MIT/Apache-2.0 library selections, and TypeScript contract extensions are documented in [docs/v2-roadmap.md](./docs/v2-roadmap.md) and tracked in [docs/tickets/M5-M7.md](./docs/tickets/M5-M7.md):
+
+- **Lossless Metadata & ICC Binary Injector (M5)**: Extracts original JPEG `APP1` (EXIF) and `APP2` (ICC) segments before Canvas compositing and re-injects them post-encode in pure TypeScript—preserving Display P3 / AdobeRGB profiles and camera metadata while resetting TIFF `Orientation = 1` to prevent double rotation. Paired with native `display-p3` Canvas context fallback and a dual CJK/Latin font stack.
+- **Extended Editorial Layout Engines & Progressive Downsampling (M6)**: Adds `palette-bar` (MMCQ dominant color swatches), `color-walk`, `film-frame` (35mm/120 & Polaroid), `liquid-glass`, and `corner-minimal` layouts (expanding to 18–24 presets), alongside multi-step progressive downsampling and subtle unsharp masking for crisp web-sized exports.
+- **Lazy Ultra HDR Gain Map & Next-Gen Decoders (M7)**: Dynamically `import()`s `@monogrid/gainmap-js` (MIT) only when Ultra HDR Gain Maps are detected, adds lazy HEIC decoding and zero-WASM RAW embedded preview extraction, plus social 9-grid slicing and lazy offline GPS city reverse-geocoding.
