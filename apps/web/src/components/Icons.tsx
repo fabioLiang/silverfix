@@ -270,3 +270,16 @@ export function EditIcon({ size = 12, ...props }: IconProps) {
   )
 }
 
+export function GridSliceIcon({ size = 13, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <rect x="2.2" y="2.2" width="11.6" height="11.6" rx="1" />
+      <line x1="6.1" y1="2.2" x2="6.1" y2="13.8" />
+      <line x1="9.9" y1="2.2" x2="9.9" y2="13.8" />
+      <line x1="2.2" y1="6.1" x2="13.8" y2="6.1" />
+      <line x1="2.2" y1="9.9" x2="13.8" y2="9.9" />
+    </svg>
+  )
+}
+
+

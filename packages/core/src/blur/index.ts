@@ -7,3 +7,12 @@ export {
   computeRelativeLuminance,
   isLightColor,
 } from './box-blur'
+
+export type { PaletteSwatch } from '../types'
+
+export {
+  extractDominantPalette,
+  createMutedWalkColor,
+  applyDeterministicFilmGrain,
+} from './palette'
+

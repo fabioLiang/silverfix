@@ -3,6 +3,7 @@ import {
   BUILTIN_PRESETS,
   serializePreset,
   validatePresetJson,
+  type PresetCategory,
   type WatermarkPreset,
 } from '@silverfix/core'
 import { t } from '../i18n'
@@ -22,6 +23,22 @@ function clonePresetConfig(config: WatermarkPreset['config']): WatermarkPreset['
     return structuredClone(config)
   }
   return JSON.parse(JSON.stringify(config)) as WatermarkPreset['config']
+}
+
+function inferPresetCategory(config: WatermarkPreset['config']): PresetCategory {
+  if (config.layoutMode === 'palette-bar' || config.layoutMode === 'color-walk') {
+    return 'palette'
+  }
+  if (config.layoutMode === 'film-frame' || config.backgroundMode === 'palette-gradient') {
+    return 'editorial'
+  }
+  if (config.layoutMode === 'liquid-glass') {
+    return 'glass'
+  }
+  if (config.layoutMode === 'corner-minimal') {
+    return 'minimal'
+  }
+  return 'classic'
 }
 
 function downloadPresetJson(preset: WatermarkPreset): void {
@@ -59,14 +76,21 @@ export function PresetManagerModal() {
     setBusy(true)
     try {
       const id = `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      const isV2 =
+        config.layoutMode !== 'centered' && config.layoutMode !== 'split-bar' ||
+        config.backgroundMode === 'palette-gradient' ||
+        Boolean(config.defaultCjkFont) ||
+        config.grainAmount !== undefined ||
+        config.highQualityResize !== undefined
       const preset: WatermarkPreset = {
         id,
-        schemaVersion: 1,
+        schemaVersion: isV2 ? 2 : 1,
         name: trimmedName,
         nameEn: nameEnInput.trim() || trimmedName,
         description: descInput.trim(),
         descriptionEn: descInput.trim(),
         isBuiltin: false,
+        category: inferPresetCategory(config),
         config: clonePresetConfig(config),
       }
       await savePreset(preset)
@@ -138,7 +162,8 @@ export function PresetManagerModal() {
       const imported: WatermarkPreset = {
         ...parsed,
         id: safeId,
-        schemaVersion: 1,
+        schemaVersion: parsed.schemaVersion === 2 ? 2 : 1,
+        category: parsed.category ?? inferPresetCategory(parsed.config),
         isBuiltin: false,
       }
 

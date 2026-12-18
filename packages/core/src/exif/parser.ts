@@ -26,6 +26,7 @@ function emptyParsedResult(): ParsedExifResult {
     brandKey: null,
     orientation: 1,
     hasExif: false,
+    gps: null,
   }
 }
 
@@ -96,6 +97,7 @@ export async function parseExifFromBuffer(
       tiff: true,
       exif: true,
       xmp: true,
+      gps: true,
       translateValues: false,
     })) as Record<string, unknown> | undefined | null
 
@@ -144,12 +146,21 @@ export async function parseExifFromBuffer(
       return typeof val === 'string' && val.trim().length > 0
     })
 
+    const gps =
+      typeof parsed.latitude === 'number' &&
+      Number.isFinite(parsed.latitude) &&
+      typeof parsed.longitude === 'number' &&
+      Number.isFinite(parsed.longitude)
+        ? { latitude: parsed.latitude, longitude: parsed.longitude }
+        : null
+
     return {
       raw,
       normalized,
       brandKey,
       orientation,
       hasExif,
+      gps,
     }
   } catch {
     return emptyParsedResult()

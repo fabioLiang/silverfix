@@ -16,6 +16,7 @@ export const BUILTIN_EXIF_FIELDS: FieldMeta[] = [
   { key: 'ExposureCompensation', labelZh: '曝光补偿', labelEn: 'Exp. Bias', defaultValue: '' },
   { key: 'MeteringMode', labelZh: '测光模式', labelEn: 'Metering', defaultValue: '' },
   { key: 'WhiteBalance', labelZh: '白平衡', labelEn: 'White Balance', defaultValue: '' },
+  { key: 'Location', labelZh: '拍摄地点', labelEn: 'Location', defaultValue: '' },
 ]
 
 const TEMPLATE_TOKEN_PATTERN = /\{([\u4E00-\u9FA5a-zA-Z0-9_]+)\}/g

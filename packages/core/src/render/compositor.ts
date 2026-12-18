@@ -1,6 +1,8 @@
 import {
+  applyDeterministicFilmGrain,
   boxBlurRGBA,
   computeAverageBrightness,
+  createMutedWalkColor,
   getAdaptiveBlurOverlay,
   isLightColor,
 } from '../blur'
@@ -20,13 +22,17 @@ import type {
   ExportFormat,
   FrameConfig,
   ImageDrawable,
+  MainPhotoRect,
   MeasuredLine,
+  PaletteSwatch,
   RenderOptions,
   RenderResult,
   ResolvedColorSpace,
 } from '../types'
 import { createDefaultCanvasFactory } from './canvas-factory'
 import { acquire2DContext, resolveCanvasColorSpace } from './color-space'
+import { extractSwatchesFromDrawable, renderEditorialLayout } from './editorial-renderers'
+import { drawHighQualityImage } from './resample'
 import { renderSplitBar } from './split-bar-renderer'
 import {
   getDrawableSize,
@@ -35,6 +41,14 @@ import {
 } from './text-renderer'
 
 export { createDefaultCanvasFactory } from './canvas-factory'
+
+const EDITORIAL_LAYOUT_MODES = new Set([
+  'palette-bar',
+  'color-walk',
+  'film-frame',
+  'liquid-glass',
+  'corner-minimal',
+])
 
 function resolveAssetUrl(baseUrl: string, url: string): string {
   if (!url) {
@@ -222,7 +236,9 @@ function drawMainPhoto(
   mainHeight: number,
   config: FrameConfig,
   isDarkBg: boolean,
-): void {
+  canvasFactory: CanvasFactory,
+  colorSpace: ResolvedColorSpace,
+): MainPhotoRect {
   const shortEdge = Math.min(mainWidth, mainHeight)
   const radiusPx =
     config.radiusEnabled && config.radius > 0
@@ -230,6 +246,7 @@ function drawMainPhoto(
       : 0
 
   const shadow = computeShadowMetrics(mainWidth, mainHeight, config)
+  const hq = Boolean(config.highQualityResize)
 
   if (radiusPx > 0) {
     // Draw elevation shadow BEFORE rounded-rect clip so outer shadow is never clipped
@@ -256,11 +273,9 @@ function drawMainPhoto(
     ctx.save()
     traceRoundedRectPath(ctx, mainX, mainY, mainWidth, mainHeight, radiusPx)
     ctx.clip()
-    ctx.imageSmoothingEnabled = true
-    ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(source, mainX, mainY, mainWidth, mainHeight)
+    drawHighQualityImage(ctx, source, mainX, mainY, mainWidth, mainHeight, canvasFactory, colorSpace, hq)
     ctx.restore()
-    return
+    return { x: mainX, y: mainY, width: mainWidth, height: mainHeight, radiusPx }
   }
 
   ctx.save()
@@ -270,10 +285,9 @@ function drawMainPhoto(
     ctx.shadowOffsetX = 0
     ctx.shadowOffsetY = shadow.offsetY
   }
-  ctx.imageSmoothingEnabled = true
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(source, mainX, mainY, mainWidth, mainHeight)
+  drawHighQualityImage(ctx, source, mainX, mainY, mainWidth, mainHeight, canvasFactory, colorSpace, hq)
   ctx.restore()
+  return { x: mainX, y: mainY, width: mainWidth, height: mainHeight, radiusPx: 0 }
 }
 
 /**
@@ -314,13 +328,68 @@ export async function renderWatermark(
   }
 
   const brandInfo = resolveBrandInfo(exif.Make, exif.Model)
-  const isDarkBg =
-    config.backgroundMode === 'solid' ? !isLightColor(config.solidColor) : true
-
   const guard = {
     maxEdge: options.maxCanvasEdge,
     maxPixels: options.maxCanvasPixels,
   }
+
+  // Delegate v2.0 editorial layout modes cleanly
+  if (EDITORIAL_LAYOUT_MODES.has(config.layoutMode)) {
+    const editorial = await renderEditorialLayout({
+      source: workSource,
+      workSize,
+      exif,
+      config,
+      brandInfo,
+      canvasFactory,
+      assetLoader,
+      colorSpace: targetColorSpace,
+      guard,
+      paletteOverride: options.paletteOverride,
+      isPreview: Boolean(options.maxPreviewEdge),
+    })
+
+    const blob = await canvasToBlob(editorial.canvas, options.format, options.quality)
+    const endMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    return {
+      blob,
+      width: editorial.width,
+      height: editorial.height,
+      originalWidth: origSize.width,
+      originalHeight: origSize.height,
+      renderMs: Math.max(0, Math.round(endMs - startMs)),
+      clamped: editorial.clamped,
+      colorSpace: editorial.colorSpace,
+      extractedPalette: editorial.extractedPalette,
+      mainRect: editorial.mainRect,
+    }
+  }
+
+  // Extract palette swatches once when palette-gradient backdrop is active
+  let gradientSwatches: PaletteSwatch[] | null = null
+  if (config.backgroundMode === 'palette-gradient') {
+    gradientSwatches = extractSwatchesFromDrawable(
+      workSource,
+      4,
+      'area',
+      canvasFactory,
+      targetColorSpace,
+      options.paletteOverride,
+    )
+  }
+
+  let isDarkBg: boolean
+  if (config.backgroundMode === 'solid') {
+    isDarkBg = !isLightColor(config.solidColor)
+  } else if (config.backgroundMode === 'palette-gradient' && gradientSwatches && gradientSwatches.length > 0) {
+    const avgLum =
+      gradientSwatches.reduce((sum, sw) => sum + sw.luminance, 0) / gradientSwatches.length
+    isDarkBg = avgLum <= 0.55
+  } else {
+    isDarkBg = true
+  }
+
+  const extractedPalette = gradientSwatches ? gradientSwatches.map((sw) => sw.hex) : undefined
 
   let centeredLayout: CenteredLayoutRect | null = null
   let renderedLines: RenderedTemplateLine[] = []
@@ -404,9 +473,21 @@ export async function renderWatermark(
       Boolean(options.maxPreviewEdge),
       canvasFactory,
       targetColorSpace,
+      gradientSwatches,
     )
 
-    drawMainPhoto(ctx, workSource, mainX, mainY, mainWidth, mainHeight, config, isDarkBg)
+    const mainRect = drawMainPhoto(
+      ctx,
+      workSource,
+      mainX,
+      mainY,
+      mainWidth,
+      mainHeight,
+      config,
+      isDarkBg,
+      canvasFactory,
+      actualColorSpace,
+    )
 
     await renderSplitBar({
       ctx,
@@ -429,6 +510,8 @@ export async function renderWatermark(
       renderMs: Math.max(0, Math.round(endMs - startMs)),
       clamped,
       colorSpace: actualColorSpace,
+      extractedPalette,
+      mainRect,
     }
   }
 
@@ -446,9 +529,21 @@ export async function renderWatermark(
     Boolean(options.maxPreviewEdge),
     canvasFactory,
     targetColorSpace,
+    gradientSwatches,
   )
 
-  drawMainPhoto(ctx, workSource, mainX, mainY, mainWidth, mainHeight, config, isDarkBg)
+  const mainRect = drawMainPhoto(
+    ctx,
+    workSource,
+    mainX,
+    mainY,
+    mainWidth,
+    mainHeight,
+    config,
+    isDarkBg,
+    canvasFactory,
+    actualColorSpace,
+  )
 
   const maxLineWidth = Math.round(canvasWidth * 0.94)
   for (let i = 0; i < renderedLines.length; i++) {
@@ -488,7 +583,36 @@ export async function renderWatermark(
     renderMs: Math.max(0, Math.round(endMs - startMs)),
     clamped,
     colorSpace: actualColorSpace,
+    extractedPalette,
+    mainRect,
   }
+}
+
+function drawGradientStops(
+  ctx: Canvas2DContextLike,
+  w: number,
+  h: number,
+  swatches: PaletteSwatch[],
+): void {
+  const stops =
+    swatches.length >= 2
+      ? swatches.map((sw) => sw.hex)
+      : swatches.length === 1
+        ? [swatches[0].hex, createMutedWalkColor(swatches[0].hex)]
+        : ['#27272a', '#18181b']
+
+  ctx.save()
+  if (typeof ctx.createLinearGradient === 'function') {
+    const grad = ctx.createLinearGradient(0, 0, w, h)
+    for (let i = 0; i < stops.length; i++) {
+      grad.addColorStop(i / (stops.length - 1), stops[i])
+    }
+    ctx.fillStyle = grad
+  } else {
+    ctx.fillStyle = stops[0]
+  }
+  ctx.fillRect(0, 0, w, h)
+  ctx.restore()
 }
 
 async function renderBackgroundPass(
@@ -501,12 +625,44 @@ async function renderBackgroundPass(
   isPreview: boolean,
   canvasFactory: CanvasFactory,
   colorSpace: ResolvedColorSpace,
+  gradientSwatches: PaletteSwatch[] | null,
 ): Promise<void> {
+  const grainAmount = config.grainAmount ?? 0
+
   if (config.backgroundMode === 'solid') {
     ctx.save()
     ctx.fillStyle = config.solidColor || '#ffffff'
     ctx.fillRect(0, 0, canvasWidth, canvasHeight)
     ctx.restore()
+    return
+  }
+
+  if (config.backgroundMode === 'palette-gradient') {
+    const swatches = gradientSwatches ?? []
+    if (grainAmount > 0) {
+      const targetLongEdge = isPreview ? 384 : 768
+      const aspect = canvasWidth / Math.max(1, canvasHeight)
+      const gw = aspect >= 1 ? Math.min(targetLongEdge, canvasWidth) : Math.max(1, Math.round(Math.min(targetLongEdge, canvasHeight) * aspect))
+      const gh = aspect >= 1 ? Math.max(1, Math.round(gw / aspect)) : Math.min(targetLongEdge, canvasHeight)
+
+      const gradCanvas = canvasFactory(gw, gh)
+      const { ctx: gradCtx } = acquire2DContext(gradCanvas, colorSpace)
+      drawGradientStops(gradCtx, gw, gh, swatches)
+
+      if (typeof gradCtx.getImageData === 'function' && typeof gradCtx.putImageData === 'function') {
+        const imgData = gradCtx.getImageData(0, 0, gw, gh)
+        applyDeterministicFilmGrain(imgData.data, gw, gh, grainAmount)
+        gradCtx.putImageData(imgData, 0, 0)
+      }
+
+      ctx.save()
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(gradCanvas, 0, 0, canvasWidth, canvasHeight)
+      ctx.restore()
+    } else {
+      drawGradientStops(ctx, canvasWidth, canvasHeight, swatches)
+    }
     return
   }
 
@@ -541,9 +697,19 @@ async function renderBackgroundPass(
   const avgBrightness = computeAverageBrightness(imgData.data, blurW, blurH)
   const blurRadius = Math.max(0, Math.round(config.bgBlur * (blurTargetLongEdge / 768)))
 
+  let modified = false
   if (blurRadius > 0) {
     const blurred = boxBlurRGBA(imgData.data, blurW, blurH, blurRadius, 3)
     imgData.data.set(blurred)
+    modified = true
+  }
+
+  if (grainAmount > 0) {
+    applyDeterministicFilmGrain(imgData.data, blurW, blurH, grainAmount)
+    modified = true
+  }
+
+  if (modified) {
     blurCtx.putImageData(imgData, 0, 0)
   }
 
@@ -555,3 +721,4 @@ async function renderBackgroundPass(
   ctx.fillRect(0, 0, canvasWidth, canvasHeight)
   ctx.restore()
 }
+

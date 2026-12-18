@@ -1,11 +1,19 @@
-export type LayoutMode = 'centered' | 'split-bar'
+export type LayoutMode =
+  | 'centered'
+  | 'split-bar'
+  | 'palette-bar'
+  | 'color-walk'
+  | 'film-frame'
+  | 'liquid-glass'
+  | 'corner-minimal'
 export type ExportFormat = 'image/jpeg' | 'image/png' | 'image/webp'
 export type CaseTransform = 'default' | 'uppercase' | 'lowercase'
 export type VerticalAlign = 'baseline' | 'center'
-export type BackgroundMode = 'blur' | 'solid'
+export type BackgroundMode = 'blur' | 'solid' | 'palette-gradient'
 export type SchemaVersion = 1 | 2
 export type ColorSpaceMode = 'auto' | 'srgb' | 'display-p3'
 export type ResolvedColorSpace = 'srgb' | 'display-p3'
+export type PresetCategory = 'classic' | 'palette' | 'editorial' | 'glass' | 'minimal'
 
 export interface ExifData {
   Make?: string
@@ -23,6 +31,7 @@ export interface ExifData {
   MeteringMode?: string
   WhiteBalance?: string
   PersonalSign?: string
+  Location?: string
   [customKey: string]: string | undefined
 }
 
@@ -32,6 +41,7 @@ export interface ParsedExifResult {
   brandKey: string | null
   orientation: number
   hasExif: boolean
+  gps?: { latitude: number; longitude: number } | null
 }
 
 export interface BrandInfo {
@@ -93,6 +103,103 @@ export interface SplitBarOptions {
   paddingXPercent: number
 }
 
+export interface PaletteSwatch {
+  hex: string
+  r: number
+  g: number
+  b: number
+  area: number
+  luminance: number
+}
+
+export interface PaletteBarOptions {
+  swatchCount: number
+  swatchShape: 'circle' | 'square' | 'diamond'
+  showHex: boolean
+  sortBy: 'area' | 'luminance'
+  barHeightPercent: number
+  borderWidthPercent: number
+  showCaption: boolean
+  captionTemplate: string
+}
+
+export interface ColorWalkOptions {
+  headerMode: 'solid' | 'stripes'
+  stripeCount: number
+  headerHeightPercent: number
+  headlineText: string
+  sublineTemplate: string
+  textPositionPercent: number
+  textColorMode: 'auto' | 'light' | 'dark'
+  showStamp: boolean
+}
+
+export interface FilmFrameOptions {
+  variant: 'film-35mm' | 'polaroid' | 'gallery-hairline'
+  filmStockLabel: string
+  showSprockets: boolean
+  showFrameNumbers: boolean
+  grainAmount: number
+  captionTemplate: string
+}
+
+export interface LiquidGlassOptions {
+  blurRadius: number
+  tintOpacity: number
+  borderOpacity: number
+  position: 'bottom' | 'bottom-left' | 'bottom-right'
+  cardWidthPercent: number
+  showBrandLogo: boolean
+  primaryTemplate: string
+  secondaryTemplate: string
+}
+
+export interface CornerMinimalOptions {
+  corner: 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
+  showScrim: boolean
+  showBrandLogo: boolean
+  primaryTemplate: string
+  secondaryTemplate: string
+  marginPercent: number
+}
+
+export interface UltraHdrGainMapMetadata {
+  gainMapMin: number
+  gainMapMax: number
+  gamma: number
+  offsetSdr: number
+  offsetHdr: number
+  hdrCapacityMin: number
+  hdrCapacityMax: number
+  baseRenditionIsHdr: boolean
+}
+
+export interface UltraHdrInfo {
+  gainMapJpegBytes: Uint8Array
+  metadata: UltraHdrGainMapMetadata
+  gainMapXmpXml: string | null
+  isoGainMapPayload: Uint8Array | null
+}
+
+export interface MainPhotoRect {
+  x: number
+  y: number
+  width: number
+  height: number
+  radiusPx: number
+}
+
+export interface GridSliceRect {
+  index: number
+  row: number
+  col: number
+  sx: number
+  sy: number
+  sw: number
+  sh: number
+  suffix: string
+}
+
 export interface FrameConfig {
   layoutMode: LayoutMode
   backgroundMode: BackgroundMode
@@ -114,6 +221,13 @@ export interface FrameConfig {
   fieldOverrides: Record<string, FieldOverride>
   customFields: FieldOverride[]
   splitBar: SplitBarOptions
+  grainAmount?: number
+  highQualityResize?: boolean
+  paletteBar?: PaletteBarOptions
+  colorWalk?: ColorWalkOptions
+  filmFrame?: FilmFrameOptions
+  liquidGlass?: LiquidGlassOptions
+  cornerMinimal?: CornerMinimalOptions
 }
 
 export interface ExportOptions {
@@ -126,6 +240,7 @@ export interface ExportOptions {
   preserveExif?: boolean
   stripGps?: boolean
   preserveIccProfile?: boolean
+  preserveGainMap?: boolean
 }
 
 export interface WatermarkPreset {
@@ -136,6 +251,7 @@ export interface WatermarkPreset {
   description: string
   descriptionEn: string
   isBuiltin?: boolean
+  category?: PresetCategory
   config: FrameConfig
 }
 
@@ -186,6 +302,7 @@ export interface RenderOptions extends ExportOptions {
   assetBaseUrl?: string
   canvasFactory?: CanvasFactory
   assetLoader?: AssetLoader
+  paletteOverride?: string[] | null
 }
 
 export interface RenderResult {
@@ -197,6 +314,8 @@ export interface RenderResult {
   renderMs: number
   clamped: boolean
   colorSpace?: ResolvedColorSpace
+  extractedPalette?: string[]
+  mainRect?: MainPhotoRect
 }
 
 export interface ExtractedJpegMetadata {

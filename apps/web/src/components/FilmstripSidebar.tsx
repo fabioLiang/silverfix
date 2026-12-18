@@ -89,7 +89,7 @@ export function FilmstripSidebar({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp,.zip,application/zip"
+          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif,.arw,.cr2,.cr3,.nef,.dng,.raf,.rw2,.orf,.pef,.srw,.zip,application/zip"
           multiple
           className="sf-sr-only"
           onChange={handleFileChange}
@@ -153,7 +153,11 @@ export function FilmstripSidebar({
                     }
                   />
 
-                  {(Boolean(photo.configOverride) || Boolean(photo.isWideGamut)) && (
+                  {(Boolean(photo.configOverride) ||
+                    Boolean(photo.isWideGamut) ||
+                    Boolean(photo.hasHdrGainMap) ||
+                    photo.sourceFormat === 'raw' ||
+                    photo.sourceFormat === 'heic') && (
                     <span className="sf-filmstrip-badges">
                       {Boolean(photo.configOverride) && (
                         <span
@@ -171,6 +175,33 @@ export function FilmstripSidebar({
                           title={t(locale, 'filmstrip.wideGamutBadge')}
                         >
                           P3
+                        </span>
+                      )}
+                      {Boolean(photo.hasHdrGainMap) && (
+                        <span
+                          className="sf-filmstrip-badge sf-filmstrip-badge-hdr"
+                          data-hdr="true"
+                          title={t(locale, 'filmstrip.hdrBadge')}
+                        >
+                          HDR
+                        </span>
+                      )}
+                      {photo.sourceFormat === 'raw' && (
+                        <span
+                          className="sf-filmstrip-badge sf-filmstrip-badge-raw"
+                          data-source-format="raw"
+                          title={t(locale, 'filmstrip.rawBadge')}
+                        >
+                          RAW
+                        </span>
+                      )}
+                      {photo.sourceFormat === 'heic' && (
+                        <span
+                          className="sf-filmstrip-badge sf-filmstrip-badge-heic"
+                          data-source-format="heic"
+                          title={t(locale, 'filmstrip.heicBadge')}
+                        >
+                          HEIC
                         </span>
                       )}
                     </span>

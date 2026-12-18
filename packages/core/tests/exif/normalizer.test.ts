@@ -13,8 +13,8 @@ import {
 } from '../../src/exif'
 
 describe('BUILTIN_EXIF_FIELDS & template field helpers', () => {
-  it('defines all 15 built-in EXIF fields in canonical order', () => {
-    expect(BUILTIN_EXIF_FIELDS).toHaveLength(15)
+  it('defines all 16 built-in EXIF fields in canonical order', () => {
+    expect(BUILTIN_EXIF_FIELDS).toHaveLength(16)
     expect(BUILTIN_EXIF_FIELDS.map((f) => f.key)).toEqual([
       'PersonalSign',
       'Make',
@@ -31,6 +31,7 @@ describe('BUILTIN_EXIF_FIELDS & template field helpers', () => {
       'ExposureCompensation',
       'MeteringMode',
       'WhiteBalance',
+      'Location',
     ])
     for (const field of BUILTIN_EXIF_FIELDS) {
       expect(field.labelZh.length).toBeGreaterThan(0)
@@ -39,9 +40,9 @@ describe('BUILTIN_EXIF_FIELDS & template field helpers', () => {
     }
   })
 
-  it('creates default field overrides for all 15 fields', () => {
+  it('creates default field overrides for all 16 fields', () => {
     const overrides = createDefaultFieldOverrides()
-    expect(Object.keys(overrides)).toHaveLength(15)
+    expect(Object.keys(overrides)).toHaveLength(16)
     for (const field of BUILTIN_EXIF_FIELDS) {
       expect(overrides[field.key]).toMatchObject({
         key: field.key,
@@ -234,10 +235,11 @@ describe('normalizeExif', () => {
     expect(res.normalized.WhiteBalance).toBe('Manual')
   })
 
-  it('strips corporate suffixes from Make and handles empty EXIF cleanly', () => {
+  it('strips corporate suffixes from Make and handles empty EXIF and Location cleanly', () => {
     expect(normalizeExif({ Make: 'LEICA CAMERA AG' }).normalized.Make).toBe('LEICA')
     expect(normalizeExif({ Make: 'RICOH IMAGING COMPANY, LTD.' }).normalized.Make).toBe('RICOH')
     expect(normalizeExif({ Make: 'OLYMPUS IMAGING CORP.' }).normalized.Make).toBe('OLYMPUS')
+    expect(normalizeExif({ Location: '  杭州 · 中国\0 ' }).normalized.Location).toBe('杭州 · 中国')
 
     const empty = normalizeExif({})
     expect(empty.brandKey).toBeNull()

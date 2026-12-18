@@ -1,4 +1,14 @@
-import { BRAND_REGISTRY, resolveBrandInfo, type BrandInfo } from '@silverfix/core'
+import {
+  BRAND_REGISTRY,
+  DEFAULT_COLOR_WALK_OPTIONS,
+  DEFAULT_CORNER_MINIMAL_OPTIONS,
+  DEFAULT_FILM_FRAME_OPTIONS,
+  DEFAULT_LIQUID_GLASS_OPTIONS,
+  DEFAULT_PALETTE_BAR_OPTIONS,
+  extractTemplateTokens,
+  resolveBrandInfo,
+  type BrandInfo,
+} from '@silverfix/core'
 import type { ExifData, FrameConfig } from '../types/studio'
 
 const MAX_RASTER_EDGE_PX = 1500
@@ -209,19 +219,110 @@ export async function collectReferencedAssets(
     }
   }
 
-  const brandInfo = resolveBrandInfo(exif.Make, exif.Model)
-  enqueueBrandPaths(brandInfo, enqueue)
+  const collectLayoutTemplates = (): string[] => {
+    const list: string[] = []
+    switch (config.layoutMode) {
+      case 'centered':
+        for (const line of config.templates || []) {
+          if (line?.enabled && line.template) {
+            list.push(line.template)
+          }
+        }
+        break
+      case 'split-bar':
+        if (config.splitBar) {
+          list.push(
+            config.splitBar.leftPrimaryTemplate,
+            config.splitBar.leftSecondaryTemplate,
+            config.splitBar.rightPrimaryTemplate,
+            config.splitBar.rightSecondaryTemplate,
+          )
+        }
+        break
+      case 'palette-bar':
+        list.push(config.paletteBar?.captionTemplate ?? DEFAULT_PALETTE_BAR_OPTIONS.captionTemplate)
+        break
+      case 'color-walk':
+        list.push(
+          config.colorWalk?.headlineText ?? DEFAULT_COLOR_WALK_OPTIONS.headlineText,
+          config.colorWalk?.sublineTemplate ?? DEFAULT_COLOR_WALK_OPTIONS.sublineTemplate,
+        )
+        break
+      case 'film-frame':
+        list.push(config.filmFrame?.captionTemplate ?? DEFAULT_FILM_FRAME_OPTIONS.captionTemplate)
+        break
+      case 'liquid-glass':
+        list.push(
+          config.liquidGlass?.primaryTemplate ?? DEFAULT_LIQUID_GLASS_OPTIONS.primaryTemplate,
+          config.liquidGlass?.secondaryTemplate ?? DEFAULT_LIQUID_GLASS_OPTIONS.secondaryTemplate,
+        )
+        break
+      case 'corner-minimal':
+        list.push(
+          config.cornerMinimal?.primaryTemplate ?? DEFAULT_CORNER_MINIMAL_OPTIONS.primaryTemplate,
+          config.cornerMinimal?.secondaryTemplate ?? DEFAULT_CORNER_MINIMAL_OPTIONS.secondaryTemplate,
+        )
+        break
+    }
+    return list.filter((tpl): tpl is string => typeof tpl === 'string' && tpl.trim().length > 0)
+  }
 
+  const brandInfo = resolveBrandInfo(exif.Make, exif.Model)
   const overrideMake = config.fieldOverrides?.Make?.value
   const overrideModel = config.fieldOverrides?.Model?.value
-  if (overrideMake || overrideModel) {
-    enqueueBrandPaths(resolveBrandInfo(overrideMake, overrideModel), enqueue)
+  const overrideBrandInfo =
+    overrideMake || overrideModel ? resolveBrandInfo(overrideMake, overrideModel) : null
+  const mergedBrandInfo = resolveBrandInfo(overrideMake || exif.Make, overrideModel || exif.Model)
+
+  const enqueueAllResolvedBrands = (): void => {
+    enqueueBrandPaths(brandInfo, enqueue)
+    enqueueBrandPaths(overrideBrandInfo, enqueue)
+    enqueueBrandPaths(mergedBrandInfo, enqueue)
+  }
+
+  // Always enqueue resolved brand SVGs (both dark & light) across all 7 layout modes
+  const needsExplicitBrandEmblem =
+    (config.layoutMode === 'liquid-glass' && config.liquidGlass?.showBrandLogo !== false) ||
+    (config.layoutMode === 'corner-minimal' && config.cornerMinimal?.showBrandLogo !== false) ||
+    (config.layoutMode === 'split-bar' && config.splitBar?.showBrandLogo !== false) ||
+    config.layoutMode === 'palette-bar' ||
+    config.layoutMode === 'color-walk' ||
+    config.layoutMode === 'film-frame' ||
+    config.layoutMode === 'centered'
+
+  if (needsExplicitBrandEmblem) {
+    enqueueAllResolvedBrands()
   }
 
   const allFieldOverrides = [
     ...Object.values(config.fieldOverrides || {}),
     ...(config.customFields || []),
   ]
+
+  // Scan active layout templates (including defaults for palette-bar / color-walk / film-frame /
+  // liquid-glass / corner-minimal) so any {Make} or custom image field token is pre-rasterized.
+  const activeTemplates = collectLayoutTemplates()
+  for (const template of activeTemplates) {
+    enqueueReferencedRegistryBrands(template, enqueue)
+    const tokens = extractTemplateTokens(template)
+    for (const token of tokens) {
+      if (token.key === 'Make') {
+        enqueueAllResolvedBrands()
+      }
+      const field =
+        config.fieldOverrides?.[token.key] ??
+        config.customFields?.find((f) => f.key === token.key || f.label === token.key)
+      if (field?.type === 'image') {
+        enqueue(field.darkImageUrl)
+        enqueue(field.lightImageUrl)
+        enqueue(field.value)
+      }
+      const exifVal = exif[token.key]
+      if (exifVal) {
+        enqueueReferencedRegistryBrands(exifVal, enqueue)
+      }
+    }
+  }
 
   for (const field of allFieldOverrides) {
     if (!field) {

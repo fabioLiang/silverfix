@@ -19,6 +19,7 @@ export interface WorkerRenderOptions {
   maxPreviewEdge?: number
   colorSpace?: ColorSpaceMode
   customFonts?: WorkerCustomFontPayload[]
+  paletteOverride?: string[] | null
 }
 
 export interface WorkerRenderRequest {
@@ -234,6 +235,7 @@ async function handleRenderRequest(request: WorkerRenderRequest): Promise<void> 
       quality: options.quality,
       maxPreviewEdge: options.maxPreviewEdge,
       colorSpace: options.colorSpace,
+      paletteOverride: options.paletteOverride,
       assetBaseUrl,
       canvasFactory: (w, h) =>
         new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h))),

@@ -9,23 +9,21 @@ An open-source (**MIT**), **100% client-side** photography EXIF watermark and da
 
 ---
 
-## Highlights & Feature Matrix
+## Highlights & Feature Matrix (v2.0)
 
 - **100% Client-Side & Private**: Powered by `OffscreenCanvas` / `Canvas2D`, `exifr`, Web Workers, and IndexedDB. Your photographs never leave your device.
-- **Single-Pass Lossless Compositing**: Renders directly from original decoded pixels onto the destination canvas and encodes once on export (`JPEG`, `PNG`, or `WebP`), eliminating intermediate JPEG compression loss.
-- **3-Pass O(W×H) Adaptive Blur & Solid Matte Engine**:
-  - Fast sliding-window separable Gaussian-approximation blur (`384px` live preview / `768px` export normalization) + 4-tier brightness-adaptive readability veil.
-  - ITU-R BT.709 solid paper contrast auto-detection automatically switches dark/light typography and 32 vector camera brand SVGs (`16+` brands).
-- **Dual Frame Engines**:
-  - **Centered Stack**: Rounded corners, drop shadow (drawn pre-clip), aspect ratio lock + swap (`1:1`, `4:3`, `3:2`, `16:9`, `4:5`, `9:16`), and one-click portrait-to-landscape expansion.
-  - **Classic Split-Bar**: Full-bleed or framed Leica / Xiaomi bottom footer with left model/timestamp, vector emblem, hairline divider, and tabular EXIF specs.
-- **Darkroom Workbench & Six Major v1.0 Upgrades**:
-  1. **Real-Time 3-Pane Studio**: Calibrated 18% matte gray dark theme (Direction C+A contact-sheet filmstrip) & archival museum paper light theme (Direction B), plus zoom/pan & draggable Before/After split compare.
-  2. **6 Curated Presets + JSON Import/Export**: IndexedDB custom presets + schema-validated (`.silverfix.json`) sharing.
-  3. **Visual Template & Custom Field Editor**: Multi-line reordering, clickable `{Field}` token chips across all 15 EXIF tags + user-defined custom fields, per-line/per-field font & style overrides, and custom `.ttf/.otf/.woff2` font uploads.
-  4. **Inline Per-Photo EXIF & Brand Overrides**: Inspect, edit, copy, or override EXIF tags and custom brand SVGs/PNGs per photo cleanly.
-  5. **Concurrent Batch Export**: Built-in zero-dependency PKZIP writer (`ZIP`), File System Access local folder export (`showDirectoryPicker`), and high-DPI JPEG / PNG / WebP output.
-  6. **Bilingual & Mobile-Ready PWA**: Instant `中文 / EN` switching, responsive mobile `<1024px` bottom dock/sheet UI, and offline-capable Service Worker.
+- **Single-Pass Lossless Compositing, EXIF/ICC & Ultra HDR Preservation**:
+  - Renders directly from original decoded pixels onto the destination canvas with progressive multi-step downsampling + subtle sharpness and encodes once on export (`JPEG`, `PNG`, or `WebP`).
+  - Pure-TypeScript MIT lossless JPEG `APP1` (EXIF, with mandatory `Orientation=1` reset & optional GPS privacy strip), `APP2` (ICC Profile), Display P3 wide-gamut canvas pipeline, and lazy-loaded Ultra HDR Gain Map preservation.
+- **7 Editorial Frame Engines & 20 Curated Presets**:
+  - `Centered` (aspect ratio lock/swap & portrait-to-landscape expansion), `Split-Bar` (classic Leica / Xiaomi bottom bar), `Palette Bar` (MMCQ dominant color swatches), `Color Walk`, `Film / Polaroid / Gallery Hairline`, `Liquid Glass`, and `Corner Minimal`.
+  - 3-pass O(W×H) adaptive blur, ITU-R BT.709 solid paper contrast auto-detection (32 vector brand SVGs across 16+ brands), `palette-gradient` backdrops, and deterministic film grain.
+- **Pro Darkroom Workbench & Typography**:
+  - Real-time 3-pane studio (`dark` 18% matte gray & `light` archival paper), zoom/pan & draggable Before/After curtain, dual CJK/Latin typography stack, custom `.ttf/.otf/.woff2` uploads, and schema-validated (`.silverfix.json`, `schemaVersion: 1 | 2`) preset sharing.
+  - Visual multi-line template & custom field editor, interactive MMCQ swatch editor, per-photo independent style overrides & **"Sync to All"**, inline per-photo EXIF/logo overrides, and slider double-click reset.
+- **Multi-Format Ingest, Offline GPS & Social Export**:
+  - Ingest JPEG / PNG / WebP, drag-and-drop PKZIP archives, zero-WASM camera RAW embedded previews (`CR2` / `NEF` / `ARW` / `DNG` / `RAF` / `ORF`), and native HEIC.
+  - Lazy-loaded offline 274-city GPS `{Location}` reverse-geocoding, concurrent batch PKZIP / File System Access directory export, Social 9-Grid / multi-panel ZIP slicer, instant `中文 / EN` switching, responsive mobile `<1024px` dock UI, and offline PWA.
 
 ---
 
@@ -43,16 +41,16 @@ An open-source (**MIT**), **100% client-side** photography EXIF watermark and da
 ```text
 silverfix/
 ├── .github/workflows/       # CI checks & GitHub Pages deployment
-├── docs/tickets/            # Milestone tracking ledger (M1–M4)
+├── docs/tickets/            # Milestone tracking ledger (M1–M7)
 ├── packages/
 │   └── core/                # @silverfix/core — Framework-free TS EXIF & Canvas engine
-│       ├── src/types/       # Frozen shared interfaces & preset schema
-│       ├── src/exif/        # exifr parser, normalizer & 16-brand vector registry
-│       ├── src/blur/        # 3-pass O(W×H) BoxBlur & BT.709 auto-contrast helpers
-│       ├── src/layout/      # Centered & Split-Bar geometry + memory safety guards
-│       ├── src/render/      # Rich slot renderer, split-bar renderer & compositor
-│       ├── src/presets/     # 6 built-in presets & validatePresetJson
-│       └── tests/           # Vitest unit suites (39 passing specs)
+│       ├── src/types/       # Frozen shared interfaces & preset schema (v1 | v2)
+│       ├── src/exif/        # exifr parser, lossless EXIF/ICC/Ultra HDR, RAW preview & offline 274-city GPS
+│       ├── src/blur/        # 3-pass O(W×H) BoxBlur, MMCQ palette & BT.709 auto-contrast helpers
+│       ├── src/layout/      # 7 layout engines, grid slicer & Canvas memory safety guards
+│       ├── src/render/      # Editorial/split-bar/rich renderers, Display P3, resample & compositor
+│       ├── src/presets/     # 20 built-in presets & validatePresetJson
+│       └── tests/           # Vitest unit suites (88 passing specs)
 ├── apps/
 │   ├── web/                 # @silverfix/web — React 19 + Vite studio UI, Workers & PWA
 │   └── desktop/             # [Phase 2] Tauri v2 native wrapper spec
@@ -89,9 +87,9 @@ VITE_BASE_PATH=/silverfix/ pnpm --filter @silverfix/web build
 - [x] **M2**: Darkroom 3-pane studio UI (`dark`/`light` themes), `OffscreenCanvas` preview worker, Before/After curtain, inline EXIF editor & single export
 - [x] **M3**: Visual template & custom field editor, IndexedDB fonts/logos/presets, `.silverfix.json` import/export, batch ZIP / directory export, `zh-CN`/`en-US` i18n, mobile UI & PWA
 - [x] **M4**: End-to-end regression audit, bilingual docs, `/silverfix/` subpath verification & Phase 2 desktop spec
-- [ ] **M5**: Lossless EXIF/ICC binary injection (`Orientation=1` reset), Display P3 wide gamut, dual CJK/Latin font stack, per-photo style memory, slider double-click reset & ZIP drag-and-drop import ([v2.0 Roadmap](./docs/v2-roadmap.md) · [Tickets](./docs/tickets/M5-M7.md))
-- [ ] **M6**: MMCQ dominant color palette bar, Color Walk, Film/Polaroid, Liquid Glass & corner minimal engines (18–24 presets) + progressive downsampling sharpness
-- [ ] **M7**: Lazy-loaded Ultra HDR Gain Map preservation, HEIC & RAW instant preview decoding, social 9-grid slicer & offline GPS city labels
+- [x] **M5**: Lossless EXIF/ICC binary injection (`Orientation=1` reset + GPS privacy strip), Display P3 wide gamut, dual CJK/Latin font stack, per-photo style memory & "Sync to All", slider double-click reset & ZIP drag-and-drop import ([v2.0 Roadmap](./docs/v2-roadmap.md) · [Tickets](./docs/tickets/M5-M7.md))
+- [x] **M6**: 7 editorial frame engines (`Palette Bar`, `Color Walk`, `Film / Polaroid / Gallery Hairline`, `Liquid Glass`, `Corner Minimal`), 20 curated presets, `palette-gradient` & deterministic film grain, interactive MMCQ swatch editor & progressive multi-step sharpness
+- [x] **M7**: Lazy-loaded pure-TS MIT Ultra HDR Gain Map preservation, zero-WASM camera RAW embedded previews & native HEIC ingest, social 9-grid / multi-panel ZIP slicer & lazy offline 274-city GPS `{Location}` labels
 - [ ] **Phase 2**: Tauri v2 native desktop app reusing `apps/web` build artifacts (RAW/DNG EXIF + ICC color profile preservation)
 
 ## Acknowledgments

@@ -1,4 +1,24 @@
-import type { SchemaVersion, WatermarkPreset } from '../types'
+import type { BackgroundMode, LayoutMode, PresetCategory, SchemaVersion, WatermarkPreset } from '../types'
+
+const VALID_LAYOUT_MODES = new Set<LayoutMode>([
+  'centered',
+  'split-bar',
+  'palette-bar',
+  'color-walk',
+  'film-frame',
+  'liquid-glass',
+  'corner-minimal',
+])
+
+const VALID_BACKGROUND_MODES = new Set<BackgroundMode>(['blur', 'solid', 'palette-gradient'])
+
+const VALID_PRESET_CATEGORIES = new Set<PresetCategory>([
+  'classic',
+  'palette',
+  'editorial',
+  'glass',
+  'minimal',
+])
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -13,13 +33,26 @@ function isFiniteInRange(value: unknown, min: number, max: number): value is num
 }
 
 /**
- * Serializes a WatermarkPreset to formatted JSON, emitting schemaVersion 2 when v2 or CJK font stacks are used.
+ * Serializes a WatermarkPreset to formatted JSON, emitting schemaVersion 2 when v2 layouts,
+ * backgrounds, editorial options, or CJK font stacks are used.
  */
 export function serializePreset(preset: WatermarkPreset): string {
+  const cfg = preset.config
   const hasCjkFont =
-    isNonEmptyString(preset.config.defaultCjkFont) ||
-    preset.config.templates.some((line) => isNonEmptyString(line.font.cjkFontFamily))
-  const schemaVersion: SchemaVersion = preset.schemaVersion === 2 || hasCjkFont ? 2 : 1
+    isNonEmptyString(cfg.defaultCjkFont) ||
+    cfg.templates.some((line) => isNonEmptyString(line.font.cjkFontFamily))
+  const hasV2Feature =
+    hasCjkFont ||
+    (cfg.layoutMode !== 'centered' && cfg.layoutMode !== 'split-bar') ||
+    cfg.backgroundMode === 'palette-gradient' ||
+    cfg.grainAmount !== undefined ||
+    cfg.highQualityResize !== undefined ||
+    cfg.paletteBar !== undefined ||
+    cfg.colorWalk !== undefined ||
+    cfg.filmFrame !== undefined ||
+    cfg.liquidGlass !== undefined ||
+    cfg.cornerMinimal !== undefined
+  const schemaVersion: SchemaVersion = preset.schemaVersion === 2 || hasV2Feature ? 2 : 1
   const normalized: WatermarkPreset = {
     ...preset,
     schemaVersion,
@@ -70,6 +103,16 @@ export function validatePresetJson(
   if (typeof parsed.descriptionEn !== 'string') {
     return { ok: false, error: 'Preset "descriptionEn" must be a string.' }
   }
+  if (
+    parsed.category !== undefined &&
+    (typeof parsed.category !== 'string' ||
+      !VALID_PRESET_CATEGORIES.has(parsed.category as PresetCategory))
+  ) {
+    return {
+      ok: false,
+      error: 'Preset "category" must be one of "classic", "palette", "editorial", "glass", or "minimal".',
+    }
+  }
 
   if (!isPlainObject(parsed.config)) {
     return { ok: false, error: 'Preset "config" must be an object.' }
@@ -77,11 +120,21 @@ export function validatePresetJson(
 
   const cfg = parsed.config
 
-  if (cfg.layoutMode !== 'centered' && cfg.layoutMode !== 'split-bar') {
-    return { ok: false, error: 'config.layoutMode must be "centered" or "split-bar".' }
+  if (typeof cfg.layoutMode !== 'string' || !VALID_LAYOUT_MODES.has(cfg.layoutMode as LayoutMode)) {
+    return {
+      ok: false,
+      error:
+        'config.layoutMode must be one of "centered", "split-bar", "palette-bar", "color-walk", "film-frame", "liquid-glass", or "corner-minimal".',
+    }
   }
-  if (cfg.backgroundMode !== 'blur' && cfg.backgroundMode !== 'solid') {
-    return { ok: false, error: 'config.backgroundMode must be "blur" or "solid".' }
+  if (
+    typeof cfg.backgroundMode !== 'string' ||
+    !VALID_BACKGROUND_MODES.has(cfg.backgroundMode as BackgroundMode)
+  ) {
+    return {
+      ok: false,
+      error: 'config.backgroundMode must be "blur", "solid", or "palette-gradient".',
+    }
   }
   if (typeof cfg.solidColor !== 'string') {
     return { ok: false, error: 'config.solidColor must be a string.' }
@@ -124,6 +177,12 @@ export function validatePresetJson(
   }
   if (cfg.defaultCjkFont !== undefined && typeof cfg.defaultCjkFont !== 'string') {
     return { ok: false, error: 'config.defaultCjkFont must be a string when provided.' }
+  }
+  if (cfg.grainAmount !== undefined && !isFiniteInRange(cfg.grainAmount, 0, 100)) {
+    return { ok: false, error: 'config.grainAmount must be between 0 and 100 when provided.' }
+  }
+  if (cfg.highQualityResize !== undefined && typeof cfg.highQualityResize !== 'boolean') {
+    return { ok: false, error: 'config.highQualityResize must be a boolean when provided.' }
   }
 
   if (
@@ -198,8 +257,104 @@ export function validatePresetJson(
     return { ok: false, error: 'config.splitBar contains invalid properties or bounds.' }
   }
 
+  // Optional v2 editorial engine options (omitted cleanly in v1 presets)
+  if (cfg.paletteBar !== undefined) {
+    if (!isPlainObject(cfg.paletteBar)) {
+      return { ok: false, error: 'config.paletteBar must be an object when provided.' }
+    }
+    const pb = cfg.paletteBar
+    if (
+      !isFiniteInRange(pb.swatchCount, 2, 8) ||
+      (pb.swatchShape !== 'circle' && pb.swatchShape !== 'square' && pb.swatchShape !== 'diamond') ||
+      typeof pb.showHex !== 'boolean' ||
+      (pb.sortBy !== 'area' && pb.sortBy !== 'luminance') ||
+      !isFiniteInRange(pb.barHeightPercent, 6, 50) ||
+      !isFiniteInRange(pb.borderWidthPercent, 0, 25) ||
+      typeof pb.showCaption !== 'boolean' ||
+      typeof pb.captionTemplate !== 'string'
+    ) {
+      return { ok: false, error: 'config.paletteBar contains invalid properties or bounds.' }
+    }
+  }
+
+  if (cfg.colorWalk !== undefined) {
+    if (!isPlainObject(cfg.colorWalk)) {
+      return { ok: false, error: 'config.colorWalk must be an object when provided.' }
+    }
+    const cw = cfg.colorWalk
+    if (
+      (cw.headerMode !== 'solid' && cw.headerMode !== 'stripes') ||
+      !isFiniteInRange(cw.stripeCount, 2, 8) ||
+      !isFiniteInRange(cw.headerHeightPercent, 10, 80) ||
+      typeof cw.headlineText !== 'string' ||
+      typeof cw.sublineTemplate !== 'string' ||
+      !isFiniteInRange(cw.textPositionPercent, 0, 100) ||
+      (cw.textColorMode !== 'auto' && cw.textColorMode !== 'light' && cw.textColorMode !== 'dark') ||
+      typeof cw.showStamp !== 'boolean'
+    ) {
+      return { ok: false, error: 'config.colorWalk contains invalid properties or bounds.' }
+    }
+  }
+
+  if (cfg.filmFrame !== undefined) {
+    if (!isPlainObject(cfg.filmFrame)) {
+      return { ok: false, error: 'config.filmFrame must be an object when provided.' }
+    }
+    const ff = cfg.filmFrame
+    if (
+      (ff.variant !== 'film-35mm' && ff.variant !== 'polaroid' && ff.variant !== 'gallery-hairline') ||
+      typeof ff.filmStockLabel !== 'string' ||
+      typeof ff.showSprockets !== 'boolean' ||
+      typeof ff.showFrameNumbers !== 'boolean' ||
+      !isFiniteInRange(ff.grainAmount, 0, 100) ||
+      typeof ff.captionTemplate !== 'string'
+    ) {
+      return { ok: false, error: 'config.filmFrame contains invalid properties or bounds.' }
+    }
+  }
+
+  if (cfg.liquidGlass !== undefined) {
+    if (!isPlainObject(cfg.liquidGlass)) {
+      return { ok: false, error: 'config.liquidGlass must be an object when provided.' }
+    }
+    const lg = cfg.liquidGlass
+    if (
+      !isFiniteInRange(lg.blurRadius, 0, 80) ||
+      !isFiniteInRange(lg.tintOpacity, 0, 1) ||
+      !isFiniteInRange(lg.borderOpacity, 0, 1) ||
+      (lg.position !== 'bottom' && lg.position !== 'bottom-left' && lg.position !== 'bottom-right') ||
+      !isFiniteInRange(lg.cardWidthPercent, 20, 100) ||
+      typeof lg.showBrandLogo !== 'boolean' ||
+      typeof lg.primaryTemplate !== 'string' ||
+      typeof lg.secondaryTemplate !== 'string'
+    ) {
+      return { ok: false, error: 'config.liquidGlass contains invalid properties or bounds.' }
+    }
+  }
+
+  if (cfg.cornerMinimal !== undefined) {
+    if (!isPlainObject(cfg.cornerMinimal)) {
+      return { ok: false, error: 'config.cornerMinimal must be an object when provided.' }
+    }
+    const cm = cfg.cornerMinimal
+    if (
+      (cm.corner !== 'bottom-left' &&
+        cm.corner !== 'bottom-right' &&
+        cm.corner !== 'top-left' &&
+        cm.corner !== 'top-right') ||
+      typeof cm.showScrim !== 'boolean' ||
+      typeof cm.showBrandLogo !== 'boolean' ||
+      typeof cm.primaryTemplate !== 'string' ||
+      typeof cm.secondaryTemplate !== 'string' ||
+      !isFiniteInRange(cm.marginPercent, 0, 25)
+    ) {
+      return { ok: false, error: 'config.cornerMinimal contains invalid properties or bounds.' }
+    }
+  }
+
   return {
     ok: true,
     preset: parsed as unknown as WatermarkPreset,
   }
 }
+

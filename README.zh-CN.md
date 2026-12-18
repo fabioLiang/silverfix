@@ -9,23 +9,21 @@
 
 ---
 
-## 核心特性与 v1.0 升级亮点
+## 核心特性与 v2.0 功能矩阵
 
 - **100% 本地隐私处理**：基于 `OffscreenCanvas` / `Canvas2D`、`exifr`、Web Worker 与 IndexedDB 构建，原始摄影作品永不离开用户设备。
-- **单次无损合片管线**：直接读取原图解码像素进行背景柔化、阴影圆角与排版绘制，仅在最终导出（`JPEG` / `PNG` / `WebP`）时执行单次编码，彻底避免中间图压缩劣化。
-- **三轮 O(W×H) 自适应柔化与 BT.709 相纸对比**：
-  - 高速三轮分离式 BoxBlur（预览 `384px` / 导出 `768px`）搭配四级亮度自适应可读性遮罩；
-  - 纯色相纸自动计算 ITU-R BT.709 相对亮度，智能切换深浅文字与 16+ 相机品牌（32 枚）精修矢量 SVG 徽标。
-- **双引擎装裱排版**：
-  - **居中相框（Centered Stack）**：圆角裁切、投影前置防裁切阴影、锁定输出画幅（`1:1`、`4:3`、`3:2`、`16:9`、`4:5`、`9:16` 与一键宽高互换）以及竖图自动转横构图。
-  - **经典底部分栏（Classic Split-Bar）**：徕卡 / 小米风格全幅信息底栏，左侧机型与时间戳，右侧矢量品牌 Logo + 竖向分割线 + 等宽参数，支持窄屏竖图防碰撞自动缩放。
-- **暗房工作台与六项 v1.0 核心升级**：
-  1. **专业暗房三栏工作台**：默认 18% 校准中性灰暗房界面（融合 Direction C+A 接触印相式左侧胶片栏）与博物馆无漂白相纸浅色切换（Direction B），支持缩放平移及可拖拽「前后对比」帘幕。
-  2. **6 套精选预设 + JSON 导入导出**：支持将当前设置保存至 IndexedDB 我的预设，并导入/导出通过 Schema 严格校验的 `.silverfix.json` 配置。
-  3. **可视化模板与自定义字段编辑器**：支持多行顺序调整、覆盖全部 15 个内置与自定义 `{Field}` 变量芯片一键插入、单行/单字段字号字色覆写及自定义 `.ttf/.otf/.woff2` 字体上传。
-  4. **单图内联 EXIF 与徽标覆写**：逐图实时修改 15 项拍摄参数，随时更换品牌徽标或上传自定义 Logo 并持久化到浏览器本地。
-  5. **并发批量导出（ZIP / 本地目录）**：零外部依赖纯 TypeScript PKZIP 打包器一键导出 ZIP，并在支持浏览器提供 File System Access 本地目录直写（可随时取消）。
-  6. **中英双语 & 移动端 PWA**：右上角一键切换 `中文 / EN`，`<1024px` 移动端自动切换底部导航抽屉布局，支持离线访问的 PWA 清单与 Service Worker。
+- **单次无损合片、EXIF/ICC 与 Ultra HDR 保留**：
+  - 直接读取原图解码像素，结合渐进式多步降采样与适度锐化（Unsharp Mask）进行合片，仅在最终导出（`JPEG` / `PNG` / `WebP`）时单次编码，杜绝中间图压缩劣化。
+  - 纯 TypeScript MIT 实现的无损 JPEG `APP1`（EXIF 回写、强制 `Orientation=1` 防双旋与可选 GPS 隐私抹除）、`APP2`（ICC 色彩配置）、Display P3 广色域画布管线与按需懒加载 Ultra HDR Gain Map 保留。
+- **7 大画廊级装裱引擎与 20 款精选预设**：
+  - 完整覆盖 `Centered`（居中相框，支持画幅锁定/互换与竖转横）、`Split-Bar`（徕卡/小米经典底栏）、`Palette Bar`（MMCQ 主色色卡）、`Color Walk`、`Film / Polaroid / Gallery Hairline`（胶片/拍立得/极细展陈框）、`Liquid Glass` 与 `Corner Minimal`（角标极简）。
+  - 支持三轮 O(W×H) 自适应柔化、ITU-R BT.709 纯色相纸对比度自动适配（16+ 品牌 32 枚矢量 SVG 徽标）、`palette-gradient` 渐变背景与确定性胶片颗粒。
+- **专业暗房工作台与排版控制**：
+  - 暗房三栏工作室（18% 校准灰暗色 / 博物馆无漂白相纸浅色）、缩放平移与可拖拽「前后对比」帘幕、中英双字体栈、自定义 `.ttf/.otf/.woff2` 字体上传，以及通过 Schema 校验的 `.silverfix.json`（`schemaVersion: 1 | 2`）预设分享。
+  - 可视化多行模板与自定义字段编辑器、交互式 MMCQ 色卡编辑器、单张照片独立样式覆写与 **「同步至全部（Sync to All）」**、单图内联 EXIF/徽标覆写及滑块双击一键复位。
+- **多格式秒开导入、离线 GPS 与社媒切图导出**：
+  - 支持 JPEG / PNG / WebP、PKZIP 压缩包拖入导入、零 WASM 相机 RAW 内嵌预览直读（`CR2` / `NEF` / `ARW` / `DNG` / `RAF` / `ORF`）与原生 HEIC 导入。
+  - 按需懒加载离线 274 城 GPS `{Location}` 地名解析、零依赖纯 TS PKZIP 并发批量打包与 File System Access 本地目录直写、社交媒体九宫格 / 多拼图 ZIP 切图导出，以及一键 `中文 / EN` 切换、`<1024px` 移动端抽屉与离线 PWA。
 
 ---
 
@@ -43,16 +41,16 @@
 ```text
 silverfix/
 ├── .github/workflows/       # GitHub CI 检查与 Pages 自动部署
-├── docs/tickets/            # M1–M4 开发里程碑与验收追踪板
+├── docs/tickets/            # M1–M7 开发里程碑与验收追踪板
 ├── packages/
 │   └── core/                # @silverfix/core — 与框架解耦的纯 TS 渲染与 EXIF 内核
-│       ├── src/types/       # 共享不可变契约与预设 Schema 定义
-│       ├── src/exif/        # exifr 解析器、品牌型号清洗与 16 品牌矢量映射
-│       ├── src/blur/        # 三轮 BoxBlur、自适应遮罩与对比度算法
-│       ├── src/layout/      # 居中/底栏几何计算与 Canvas 显存安全熔断护栏
-│       ├── src/render/      # 富文本徽标混排、分栏渲染与单次无损合片器
-│       ├── src/presets/     # 6 套内置预设与 JSON 校验器
-│       └── tests/           # Vitest 单元测试套件（39 项核心测试全通过）
+│       ├── src/types/       # 共享不可变契约与预设 Schema 定义（v1 | v2）
+│       ├── src/exif/        # exifr 解析、无损 EXIF/ICC/Ultra HDR 回写、RAW 预览与离线 274 城 GPS
+│       ├── src/blur/        # 三轮 BoxBlur、MMCQ 主色提取与 BT.709 对比度算法
+│       ├── src/layout/      # 7 套排版几何引擎、九宫格切图与 Canvas 显存安全熔断护栏
+│       ├── src/render/      # 画廊/分栏/富文本渲染、Display P3、渐进降采样与单次合片器
+│       ├── src/presets/     # 20 套内置预设与 JSON 校验器
+│       └── tests/           # Vitest 单元测试套件（88 项核心测试全通过）
 ├── apps/
 │   ├── web/                 # @silverfix/web — React 19 + Vite 暗房工作台 + Worker + PWA
 │   └── desktop/             # [Phase 2] 基于 Tauri v2 的轻量级原生桌面端规划
@@ -89,9 +87,9 @@ VITE_BASE_PATH=/silverfix/ pnpm --filter @silverfix/web build
 - [x] **M2**：暗房三栏工作室 UI（深/浅双色主题）、`OffscreenCanvas` 实时预览 Worker、前后对比帘幕、单图 EXIF 在线编辑与导出
 - [x] **M3**：可视化多行模板与自定义字段编辑器、IndexedDB 字体/Logo/预设库、`.silverfix.json` 导入导出、并发批量 ZIP/文件夹导出、中英双语、移动端响应式与 PWA 离线支持
 - [x] **M4**：全链路回归测试、中英双语文档、`/silverfix/` 子路径实机验证与桌面端路线规划
-- [ ] **M5**：EXIF/ICC 无损二进制回写（强制 `Orientation=1` 重置）、Display P3 广色域、中英双字体栈、逐张样式记忆、滑块双击重置与 ZIP 拖入导入（[v2.0 路线图](./docs/v2-roadmap.md) · [工单看板](./docs/tickets/M5-M7.md)）
-- [ ] **M6**：MMCQ 主色色卡底栏、Color Walk、胶片/拍立得、Liquid Glass 与角标极简引擎（扩展至 18–24 款预设）及渐进降采样锐化
-- [ ] **M7**：懒加载 Ultra HDR Gain Map 保留、HEIC/RAW 秒开解码、社交媒体九宫格切图与离线 GPS 地名解析
+- [x] **M5**：EXIF/ICC 无损二进制回写（强制 `Orientation=1` 重置 + GPS 隐私抹除）、Display P3 广色域、中英双字体栈、逐张样式记忆与「同步至全部」、滑块双击重置与 ZIP 拖入导入（[v2.0 路线图](./docs/v2-roadmap.md) · [工单看板](./docs/tickets/M5-M7.md)）
+- [x] **M6**：7 大画廊级装裱引擎（`Palette Bar`、`Color Walk`、`Film / Polaroid / Gallery Hairline`、`Liquid Glass`、`Corner Minimal`）、20 款精选预设、`palette-gradient` 与确定性胶片颗粒、交互式 MMCQ 色卡编辑器及渐进降采样锐化
+- [x] **M7**：懒加载纯 TS MIT Ultra HDR Gain Map 保留、零 WASM RAW 内嵌预览直读与原生 HEIC 导入、社交媒体九宫格/多拼图 ZIP 切图与懒加载离线 274 城 GPS `{Location}` 地名解析
 - [ ] **Phase 2**：基于 Tauri v2 复用 `apps/web` 构建产物推出轻量原生桌面版（支持系统目录监听、Display P3/ICC 色彩配置保留与 RAW/DNG 原始文件 EXIF 直读）
 
 ## 致谢与合规声明

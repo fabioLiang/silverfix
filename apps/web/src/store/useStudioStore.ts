@@ -1,5 +1,14 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react'
-import { createDefaultFrameConfig, type WatermarkPreset } from '@silverfix/core'
+import {
+  DEFAULT_COLOR_WALK_OPTIONS,
+  DEFAULT_CORNER_MINIMAL_OPTIONS,
+  DEFAULT_FILM_FRAME_OPTIONS,
+  DEFAULT_LIQUID_GLASS_OPTIONS,
+  DEFAULT_PALETTE_BAR_OPTIONS,
+  createDefaultFrameConfig,
+  type PresetCategory,
+  type WatermarkPreset,
+} from '@silverfix/core'
 import type {
   BatchProgress,
   ColorSpaceMode,
@@ -28,10 +37,11 @@ const DEFAULT_EXPORT_OPTIONS: ExportPipelineOptions = {
   preserveExif: true,
   stripGps: true,
   preserveIccProfile: true,
+  preserveGainMap: true,
   colorSpace: 'auto',
 }
 
-export type StudioModal = 'none' | 'fonts' | 'presets'
+export type StudioModal = 'none' | 'fonts' | 'presets' | 'grid-slicer'
 
 export interface PhotoStyleOverrideSnapshot {
   photoId: string
@@ -58,6 +68,7 @@ export interface StudioState {
   inspectorTab: InspectorTab
   mobileSheet: MobileSheetTab
   activeModal: StudioModal
+  presetCategory: 'all' | PresetCategory
   photos: PhotoItem[]
   selectedPhotoId: string | null
   activePresetId: string | null
@@ -68,6 +79,25 @@ export interface StudioState {
   toasts: ToastMessage[]
   past: StyleHistoryEntry[]
   future: StyleHistoryEntry[]
+}
+
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return Boolean(val) && typeof val === 'object' && !Array.isArray(val)
+}
+
+function areStringArraysEqual(a?: string[] | null, b?: string[] | null): boolean {
+  if (a === b) {
+    return true
+  }
+  if (!a || !b || a.length !== b.length) {
+    return false
+  }
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) {
+      return false
+    }
+  }
+  return true
 }
 
 function cloneConfig(config: FrameConfig): FrameConfig {
@@ -89,25 +119,85 @@ function mergeWithDefaultConfig(raw: unknown): FrameConfig {
         ? obj.defaultCjkFont
         : undefined
       : base.defaultCjkFont
-  return {
+
+  const merged: FrameConfig = {
     ...base,
     ...obj,
     defaultCjkFont,
     aspectRatio: {
       ...base.aspectRatio,
-      ...(obj.aspectRatio && typeof obj.aspectRatio === 'object' ? obj.aspectRatio : {}),
+      ...(isPlainRecord(obj.aspectRatio) ? obj.aspectRatio : {}),
     },
     templates: Array.isArray(obj.templates) && obj.templates.length > 0 ? obj.templates : base.templates,
     fieldOverrides: {
       ...base.fieldOverrides,
-      ...(obj.fieldOverrides && typeof obj.fieldOverrides === 'object' ? obj.fieldOverrides : {}),
+      ...(isPlainRecord(obj.fieldOverrides) ? obj.fieldOverrides : {}),
     },
     customFields: Array.isArray(obj.customFields) ? obj.customFields : base.customFields,
     splitBar: {
       ...base.splitBar,
-      ...(obj.splitBar && typeof obj.splitBar === 'object' ? obj.splitBar : {}),
+      ...(isPlainRecord(obj.splitBar) ? obj.splitBar : {}),
     },
   }
+
+  if (typeof obj.grainAmount === 'number' && Number.isFinite(obj.grainAmount)) {
+    merged.grainAmount = obj.grainAmount
+  } else {
+    delete merged.grainAmount
+  }
+
+  if (typeof obj.highQualityResize === 'boolean') {
+    merged.highQualityResize = obj.highQualityResize
+  } else {
+    delete merged.highQualityResize
+  }
+
+  if (isPlainRecord(obj.paletteBar)) {
+    merged.paletteBar = {
+      ...DEFAULT_PALETTE_BAR_OPTIONS,
+      ...obj.paletteBar,
+    }
+  } else {
+    delete merged.paletteBar
+  }
+
+  if (isPlainRecord(obj.colorWalk)) {
+    merged.colorWalk = {
+      ...DEFAULT_COLOR_WALK_OPTIONS,
+      ...obj.colorWalk,
+    }
+  } else {
+    delete merged.colorWalk
+  }
+
+  if (isPlainRecord(obj.filmFrame)) {
+    merged.filmFrame = {
+      ...DEFAULT_FILM_FRAME_OPTIONS,
+      ...obj.filmFrame,
+    }
+  } else {
+    delete merged.filmFrame
+  }
+
+  if (isPlainRecord(obj.liquidGlass)) {
+    merged.liquidGlass = {
+      ...DEFAULT_LIQUID_GLASS_OPTIONS,
+      ...obj.liquidGlass,
+    }
+  } else {
+    delete merged.liquidGlass
+  }
+
+  if (isPlainRecord(obj.cornerMinimal)) {
+    merged.cornerMinimal = {
+      ...DEFAULT_CORNER_MINIMAL_OPTIONS,
+      ...obj.cornerMinimal,
+    }
+  } else {
+    delete merged.cornerMinimal
+  }
+
+  return merged
 }
 
 function loadStoredConfig(): { config: FrameConfig; hasSaved: boolean } {
@@ -245,6 +335,10 @@ function loadStoredExportOptions(): ExportPipelineOptions {
         typeof parsed.preserveIccProfile === 'boolean'
           ? parsed.preserveIccProfile
           : DEFAULT_EXPORT_OPTIONS.preserveIccProfile,
+      preserveGainMap:
+        typeof parsed.preserveGainMap === 'boolean'
+          ? parsed.preserveGainMap
+          : DEFAULT_EXPORT_OPTIONS.preserveGainMap,
       colorSpace: isValidColorSpace(parsed.colorSpace)
         ? parsed.colorSpace
         : DEFAULT_EXPORT_OPTIONS.colorSpace,
@@ -334,6 +428,7 @@ let state: StudioState = {
   inspectorTab: 'frame',
   mobileSheet: 'none',
   activeModal: 'none',
+  presetCategory: 'all',
   photos: [],
   selectedPhotoId: null,
   activePresetId: initialPresetId,
@@ -746,6 +841,52 @@ export const studioStore = {
     }))
   },
 
+  setPhotoExtractedPalette(photoId: string, palette: string[]): void {
+    setState((prev) => {
+      const target = prev.photos.find((p) => p.id === photoId)
+      if (!target || areStringArraysEqual(target.extractedPalette, palette)) {
+        return prev
+      }
+      const nextPalette = [...palette]
+      return {
+        ...prev,
+        photos: prev.photos.map((photo) =>
+          photo.id === photoId ? { ...photo, extractedPalette: nextPalette } : photo,
+        ),
+      }
+    })
+  },
+
+  setPhotoPaletteOverride(photoId: string, palette: string[] | null): void {
+    setState((prev) => {
+      const target = prev.photos.find((p) => p.id === photoId)
+      if (!target) {
+        return prev
+      }
+      if (palette === null) {
+        if (target.paletteOverride == null) {
+          return prev
+        }
+        return {
+          ...prev,
+          photos: prev.photos.map((photo) =>
+            photo.id === photoId ? { ...photo, paletteOverride: null } : photo,
+          ),
+        }
+      }
+      if (areStringArraysEqual(target.paletteOverride, palette)) {
+        return prev
+      }
+      const nextPalette = [...palette]
+      return {
+        ...prev,
+        photos: prev.photos.map((photo) =>
+          photo.id === photoId ? { ...photo, paletteOverride: nextPalette } : photo,
+        ),
+      }
+    })
+  },
+
   setTheme(theme: ThemeMode): void {
     syncDomThemeAndLocale(theme, state.locale)
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -789,6 +930,7 @@ export const studioStore = {
         next.preserveExif === prev.exportOptions.preserveExif &&
         next.stripGps === prev.exportOptions.stripGps &&
         next.preserveIccProfile === prev.exportOptions.preserveIccProfile &&
+        next.preserveGainMap === prev.exportOptions.preserveGainMap &&
         next.colorSpace === prev.exportOptions.colorSpace
       ) {
         return prev
@@ -828,6 +970,12 @@ export const studioStore = {
 
   setActiveModal(activeModal: StudioModal): void {
     setState((prev) => (prev.activeModal === activeModal ? prev : { ...prev, activeModal }))
+  },
+
+  setPresetCategory(presetCategory: 'all' | PresetCategory): void {
+    setState((prev) =>
+      prev.presetCategory === presetCategory ? prev : { ...prev, presetCategory },
+    )
   },
 
   setActivePresetId(activePresetId: string | null): void {
