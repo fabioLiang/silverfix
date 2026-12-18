@@ -9,6 +9,25 @@ An open-source (**MIT**), **100% client-side** photography EXIF watermark and da
 
 ---
 
+## Recent Updates
+
+### v2.0 (Latest)
+- **Release Date**: `2026-12-18`
+- **What's New**:
+  - **7 Frame Engines & 20 Categorized Presets** (Classic, Palette, Editorial, Glass, Minimal): added Palette Bar with interactive MMCQ swatch customization, Color Walk, 35mm Film / Polaroid / Gallery Hairline, Liquid Glass, and Corner Minimal.
+  - **Image Quality & Color Pipeline**: lossless binary EXIF & ICC profile re-injection (JPEG / PNG / WebP) with `Orientation=1` reset and GPS stripped by default; Display P3 wide gamut; Ultra HDR Gain Map preservation; progressive downsampling/sharpening and deterministic film grain.
+  - **Pro Ingest & Social Export**: direct ZIP archive import, zero-WASM fast RAW preview (`.CR3` / `.NEF` / `.ARW` / `.RAF` / `.DNG`, etc.) & native HEIC decode, offline 274-city GPS `{Location}` resolver, and 3×3 social 9-grid slicer with ZIP bundle export.
+  - **Typography & Studio Ergonomics**: dual CJK/Latin font pairing, per-photo style override with **"Sync to All"**, slider double-click reset, and 88 core unit specs.
+
+### v1.0 (Initial Release · M1–M4)
+- **Release Date**: `2026-12-15`
+- **What's New**:
+  - **100% Client-Side Darkroom Studio**: zero-upload browser pipeline with single-pass lossless Canvas2D compositing and 3-pass separable BoxBlur.
+  - **Dual Classic Engines & 6 Built-in Presets**: Centered Blur Frame & Classic Split-Bar (Leica/Xiaomi style), 32 vector SVG brand logos across 16+ camera makers, 15-field EXIF normalization & inline live editor.
+  - **Custom Assets & Batch Workflow**: visual watermark template & custom field editor, IndexedDB local persistence (custom fonts/logos/presets), multi-worker batch ZIP / File System Access folder export, bilingual UI, and mobile PWA.
+
+---
+
 ## Highlights & Feature Matrix (v2.0)
 
 - **100% Client-Side & Private**: Powered by `OffscreenCanvas` / `Canvas2D`, `exifr`, Web Workers, and IndexedDB. Your photographs never leave your device.
@@ -99,3 +118,11 @@ Watermark layout concepts and darkroom framing aesthetics are inspired by [ggchi
 ## License
 
 [MIT](./LICENSE) © 2026 fabioLiang
+
+---
+
+## Support SilverFix ⭐
+
+If you find **SilverFix** or the live web studio helpful for your photography workflow, please consider giving this repository a **⭐ Star** on GitHub — it really helps support ongoing development and maintenance!
+
+[![GitHub Stars](https://img.shields.io/github/stars/fabioLiang/silverfix?style=social)](https://github.com/fabioLiang/silverfix)
