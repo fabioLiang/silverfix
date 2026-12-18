@@ -35,6 +35,7 @@ An open-source (**MIT**), **100% client-side** photography EXIF watermark and da
 - **Visual Direction & CSS Token Isolation**: [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) *(All theme colors and font tokens live inside [apps/web/src/styles/theme.css](./apps/web/src/styles/theme.css) for effortless skin/font swapping.)*
 - **Agent Engineering Guide**: [AGENTS.md](./AGENTS.md)
 - **Milestone Ledger (M1–M4)**: [docs/tickets/M1-M4.md](./docs/tickets/M1-M4.md)
+- **v2.0 Roadmap & Ticket Board (M5–M7)**: [docs/v2-roadmap.md](./docs/v2-roadmap.md) · [docs/tickets/M5-M7.md](./docs/tickets/M5-M7.md)
 - **Phase 2 Native Desktop Roadmap**: [apps/desktop/README.md](./apps/desktop/README.md)
 
 ## Monorepo Structure
@@ -88,6 +89,9 @@ VITE_BASE_PATH=/silverfix/ pnpm --filter @silverfix/web build
 - [x] **M2**: Darkroom 3-pane studio UI (`dark`/`light` themes), `OffscreenCanvas` preview worker, Before/After curtain, inline EXIF editor & single export
 - [x] **M3**: Visual template & custom field editor, IndexedDB fonts/logos/presets, `.silverfix.json` import/export, batch ZIP / directory export, `zh-CN`/`en-US` i18n, mobile UI & PWA
 - [x] **M4**: End-to-end regression audit, bilingual docs, `/silverfix/` subpath verification & Phase 2 desktop spec
+- [ ] **M5**: Lossless EXIF/ICC binary injection (`Orientation=1` reset), Display P3 wide gamut, dual CJK/Latin font stack, per-photo style memory, slider double-click reset & ZIP drag-and-drop import ([v2.0 Roadmap](./docs/v2-roadmap.md) · [Tickets](./docs/tickets/M5-M7.md))
+- [ ] **M6**: MMCQ dominant color palette bar, Color Walk, Film/Polaroid, Liquid Glass & corner minimal engines (18–24 presets) + progressive downsampling sharpness
+- [ ] **M7**: Lazy-loaded Ultra HDR Gain Map preservation, HEIC & RAW instant preview decoding, social 9-grid slicer & offline GPS city labels
 - [ ] **Phase 2**: Tauri v2 native desktop app reusing `apps/web` build artifacts (RAW/DNG EXIF + ICC color profile preservation)
 
 ## Acknowledgments

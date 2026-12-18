@@ -35,6 +35,7 @@
 - **视觉体系与设计令牌（Design Tokens）**：[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) *(所有色彩、边框与字体变量集中隔离于 [apps/web/src/styles/theme.css](./apps/web/src/styles/theme.css)，后续无需改动业务逻辑即可整体换肤或替换字体。)*
 - **Multi-Agent 工程协作指南**：[AGENTS.md](./AGENTS.md)
 - **M1–M4 里程碑任务看板**：[docs/tickets/M1-M4.md](./docs/tickets/M1-M4.md)
+- **v2.0 架构路线图与任务看板（M5–M7）**：[docs/v2-roadmap.md](./docs/v2-roadmap.md) · [docs/tickets/M5-M7.md](./docs/tickets/M5-M7.md)
 - **Phase 2 桌面客户端规划**：[apps/desktop/README.md](./apps/desktop/README.md)
 
 ## Monorepo 目录结构
@@ -88,6 +89,9 @@ VITE_BASE_PATH=/silverfix/ pnpm --filter @silverfix/web build
 - [x] **M2**：暗房三栏工作室 UI（深/浅双色主题）、`OffscreenCanvas` 实时预览 Worker、前后对比帘幕、单图 EXIF 在线编辑与导出
 - [x] **M3**：可视化多行模板与自定义字段编辑器、IndexedDB 字体/Logo/预设库、`.silverfix.json` 导入导出、并发批量 ZIP/文件夹导出、中英双语、移动端响应式与 PWA 离线支持
 - [x] **M4**：全链路回归测试、中英双语文档、`/silverfix/` 子路径实机验证与桌面端路线规划
+- [ ] **M5**：EXIF/ICC 无损二进制回写（强制 `Orientation=1` 重置）、Display P3 广色域、中英双字体栈、逐张样式记忆、滑块双击重置与 ZIP 拖入导入（[v2.0 路线图](./docs/v2-roadmap.md) · [工单看板](./docs/tickets/M5-M7.md)）
+- [ ] **M6**：MMCQ 主色色卡底栏、Color Walk、胶片/拍立得、Liquid Glass 与角标极简引擎（扩展至 18–24 款预设）及渐进降采样锐化
+- [ ] **M7**：懒加载 Ultra HDR Gain Map 保留、HEIC/RAW 秒开解码、社交媒体九宫格切图与离线 GPS 地名解析
 - [ ] **Phase 2**：基于 Tauri v2 复用 `apps/web` 构建产物推出轻量原生桌面版（支持系统目录监听、Display P3/ICC 色彩配置保留与 RAW/DNG 原始文件 EXIF 直读）
 
 ## 致谢与合规声明

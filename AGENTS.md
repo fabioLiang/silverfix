@@ -1,7 +1,7 @@
 # SilverFix — Agent Engineering & Architecture Guide (`AGENTS.md`)
 
 This document is the primary entry specification for any AI agent or contributor working on **SilverFix** (`SilverFix · Photo Watermark Studio` / `SilverFix · 在线摄影水印工具`).
-For deep-dive formulas and milestone ticket status, also see [ARCHITECTURE.md](./ARCHITECTURE.md) and [docs/tickets/M1-M4.md](./docs/tickets/M1-M4.md).
+For deep-dive formulas, v2.0 architecture, milestone ticket status, and workflow governance, also see [ARCHITECTURE.md](./ARCHITECTURE.md), [docs/v2-roadmap.md](./docs/v2-roadmap.md), [docs/tickets/M1-M4.md](./docs/tickets/M1-M4.md), [docs/tickets/M5-M7.md](./docs/tickets/M5-M7.md), and [docs/agent-workflow/Fabio-Agent-Architecture-v1.1.md](./docs/agent-workflow/Fabio-Agent-Architecture-v1.1.md).
 
 ---
 
@@ -34,7 +34,11 @@ Browser UI (React 19 + Vanilla CSS Design Tokens + useSyncExternalStore)
 ```text
 silverfix/
 ├── .github/workflows/       # CI (typecheck/test/build) & GitHub Pages auto-deploy
-├── docs/tickets/            # Super-Agent Ticket & Mandate tracking board
+├── docs/
+│   ├── agent-workflow/      # Agent workflow architecture decisions (v1.1)
+│   ├── tickets/             # Super-Agent Ticket & Mandate boards (M1–M4, M5–M7 + Recoverable State)
+│   └── v2-roadmap.md        # SilverFix v2.0 product & technical roadmap
+├── scripts/                 # Hard-gate runner (verify-gates.sh) & read-only GitHub pulse (gh-pulse.sh)
 ├── packages/
 │   └── core/                # @silverfix/core — Framework-free TS rendering & EXIF kernel
 │       ├── src/types/       # Frozen shared TypeScript contracts (single source of truth)
@@ -79,7 +83,11 @@ silverfix/
 - **Dual Layout Engines**:
   - `centered`: Aspect ratio reset / portrait-to-landscape (`landscapeOutput`), `mainImageWidthRate` (50–100%), margin/shadow clearance, bottom-up multi-line stacking (`2.7%` bottom margin).
   - `split-bar`: Full-bleed Leica/Xiaomi bottom bar (`solid` + `mainImageWidthRate >= 99` + no radius/shadow/aspectRatio) or framed split-bar, auto-scaling blocks on narrow portraits.
-- **Preset Schema**: Every exported preset carries `schemaVersion: 1` and passes `validatePresetJson` bounds checks before entering state.
+- **Preset Schema**: Every exported preset carries `schemaVersion: 1` (or backward-compatible `2` in v2.0) and passes `validatePresetJson` bounds checks before entering state.
+- **v2.0 Architecture Invariants (M5–M7)**:
+  - **Lossless EXIF/ICC Injection & `Orientation=1` Reset**: Re-inject original JPEG `APP1` (EXIF) and `APP2` (ICC) segments via pure-TS binary slicing after Canvas encode, always resetting TIFF `Orientation = 1` so framed outputs never double-rotate.
+  - **Display P3 & Dual CJK/Latin Font Stack**: Prefer `colorSpace: 'display-p3'` with safe `srgb` fallback; pair Latin/tabular fonts cleanly with CJK fallbacks.
+  - **Lazy-Loaded Heavy Decoders**: Dynamically `import()` heavy WASM/HDR decoders (Ultra HDR `@monogrid/gainmap-js`, HEIC, offline GPS index) on demand so the initial studio bundle stays fast.
 
 ### 2.3 EXIF, Brand Assets & Subpath Safety
 - **15 Built-in Fields + Unlimited Custom Fields**: `PersonalSign`, `Make`, `Model`, `LensMake`, `LensModel`, `ExposureTime`, `FNumber`, `ISO`, `FocalLength`, `FocalLengthIn35mmFormat`, `ExposureProgram`, `DateTimeOriginal`, `ExposureCompensation`, `MeteringMode`, `WhiteBalance`.
@@ -93,43 +101,46 @@ silverfix/
 
 ### 2.4 MIT Clean-Room Compliance Boundary
 - Original inspiration [`ggchivalrous/yiyin`](https://github.com/ggchivalrous/yiyin) is licensed under **GNU GPLv3**.
-- SilverFix is licensed under **MIT**: all source code is independently written from scratch without copying GPLv3 code; keep credit to `ggchivalrous/yiyin` in `README.md`.
+- SilverFix is licensed under **MIT**: all source code is independently written from scratch without copying GPLv3 code, and all third-party libraries (including v2.0 decoders) MUST be MIT / Apache-2.0 / BSD compatible (zero GPL/AGPL contamination); keep credit to `ggchivalrous/yiyin` in `README.md`.
 - Built-in fonts and SVG brand assets must remain strictly open-source / commercially safe (or user-supplied locally at runtime into IndexedDB).
 
 ---
 
-## 3. Multi-Agent Working Structure (Super-Agent Pattern)
+## 3. Multi-Agent Working Structure (Super-Agent v1.1 Pattern)
 
-SilverFix follows an **Orchestrator (Router) + Specialized Workers + Hard Gates** workflow inspired by DeepSeek Super-Agent (`dsh-superagent`):
-- **Router / Worker Separation**: The Orchestrator freezes contracts, routes tickets, integrates code, and runs milestone checkpoints; specialized workers execute inside strictly isolated directory mandates.
-- **Contract Freeze Rule**: `packages/core/src/types/index.ts` and `packages/core/src/exif/index.ts` exports are locked before parallel workers start. Workers MUST NOT modify files outside their Mandate Scope.
+SilverFix follows **Strict Control Plane vs. Execution Plane Separation** (full spec in [Fabio-Agent-Architecture-v1.1.md](./docs/agent-workflow/Fabio-Agent-Architecture-v1.1.md)):
+- **Strict Separation Rule**: The **Coordinator (Main Session)** NEVER directly writes code/docs or runs heavy builds/tests. It clarifies goals, routes messages, freezes contracts, dispatches workers, and reports verified evidence. Even small fixes, scripts, or doc edits are delegated to `quick-worker` / `docs-worker`.
+- **Message Router Discipline**: Classify every incoming user message into one of four lanes without corrupting active work: **Consult** (answer directly, keep plan intact), **Status** (read `docs/tickets/M5-M7.md` & verified evidence; separate verified vs. in-progress vs. unknown), **Scope Change** (update ticket acceptance criteria & explicitly notify affected workers), or **New Task** (create an independent ticket with disjoint Mandate).
+- **Shared-Workspace Mandate Safety**: Because subagents share a workspace, ALWAYS freeze shared contracts (`packages/core/src/types/index.ts`, `packages/core/src/exif/index.ts`) before parallel dispatch and assign **strictly disjoint directory Mandates**. Workers MUST NOT modify files outside their Mandate Scope.
+- **GitHub & Draft PR Safety Gate**: Any code change intended for GitHub MUST use a feature branch, pass all Hard Gates, and open a **Draft PR**. **NEVER push directly to `main`, merge PRs, or run external write actions without explicit user authorization.**
 
 | Role | Mandate Scope (Exclusive Directories) | Responsibilities | Hard Gate |
 | :--- | :--- | :--- | :--- |
-| **Orchestrator (Router)** | Root configs, `.github/workflows/`, `packages/core/src/types/`, `packages/core/src/index.ts`, `docs/tickets/` | Repo/CI setup, contract freeze, ticket routing, integration, milestone checkpoints | `pnpm -r typecheck` |
-| **`engine-worker`** | `packages/core/src/{blur,layout,render,presets}/`, `packages/core/tests/engine/` | BoxBlur, brightness/contrast engine, dual layout geometry, Canvas compositor, presets & schema | `pnpm --filter @silverfix/core test` |
-| **`exif-assets-worker`** | `packages/core/src/exif/`, `packages/core/tests/exif/`, `apps/web/public/{logos,fonts,samples}/` | `exifr` wrapper, 15-field metadata, brand/model normalization, 32 dark/light SVG logos, EXIF samples | EXIF parser & normalizer Vitest suite |
-| **`studio-ui-worker`** *(M2–M3)* | `apps/web/src/{components,styles,store,i18n}/` | Darkroom 3-pane UI, dark/light themes, zoom/Before-After viewport, editors, responsive mobile UI | `pnpm --filter @silverfix/web build` |
-| **`pipeline-worker`** *(M2–M3)* | `apps/web/src/{workers,services}/`, PWA config | Debounced preview Web Worker, concurrent export pool, IndexedDB store, JSZip/FS Access, PWA | Worker/storage integration & PWA build |
-| **`qa-visual-verifier`** | **Read-only code** + live browser QA | Independent end-to-end verification in real browser with real EXIF photos, 0 console errors & screenshot audit | 0 console errors + visual inspection |
+| **Coordinator (Control Plane)** | **Read-only orchestration** (never edits repo directly) | Clarify goals, Message Router, contract freeze coordination, dispatch workers, Cron pulse review, user sign-off | Recoverable state in `docs/tickets/M5-M7.md` |
+| **`quick-worker`** | `scripts/**`, single-file small fixes / ticket status updates | Lightweight fixes, `scripts/verify-gates.sh`, `scripts/gh-pulse.sh` read-only pulse runs | `bash scripts/verify-gates.sh` |
+| **`docs-worker`** | `docs/**`, `AGENTS.md`, `ARCHITECTURE.md`, `README*.md` | Architecture docs, roadmaps, ticket boards, bilingual README sync | Valid relative links & bilingual alignment |
+| **`engine-worker`** | `packages/core/src/{blur,layout,render,presets}/`, `packages/core/tests/engine/` | BoxBlur, Display P3, MMCQ/extended layouts, Canvas compositor, presets & schema | `pnpm --filter @silverfix/core test` |
+| **`exif-assets-worker`** | `packages/core/src/exif/`, `packages/core/tests/exif/`, `apps/web/public/{logos,fonts,samples}/` | `exifr` wrapper, lossless EXIF/ICC injector, brand/model normalizer, SVG logos, samples | EXIF parser & injector Vitest suite |
+| **`studio-ui-worker`** | `apps/web/src/{components,styles,store,i18n}/` | Darkroom 3-pane UI, themes, editors, per-photo overrides, responsive mobile UI | `pnpm --filter @silverfix/web build` |
+| **`pipeline-worker`** | `apps/web/src/{workers,services}/`, PWA config | Preview/export Web Workers, IndexedDB, ZIP/FS Access, lazy Ultra HDR & HEIC/RAW | Worker/storage integration & PWA build |
+| **`verifier-worker` / `qa-visual-verifier`** | **Strictly Read-only** + verification commands & live browser | Run `bash scripts/verify-gates.sh`, `gh-pulse.sh`, live browser QA, 0 console errors & screenshot audit | 4/4 Hard Gates + 0 console errors |
 
-### Milestone Gate Loop (M1 → M4)
-1. **Contract & Ticket Setup** → 2. **Parallel Worker Implementation** → 3. **Automated Hard Gates** → 4. **Independent Live-Browser Visual QA & Internal Revisions** → 5. **Git Commit/Push + User Checkpoint Approval** before advancing to the next milestone.
+### Milestone Gate Loop (M1–M4 Done · M5–M7 Active)
+1. **Contract Freeze & Ticket Setup** → 2. **Parallel Disjoint-Mandate Workers** → 3. **Automated Hard Gates (`verifier-worker`)** → 4. **Independent Live-Browser Visual QA** → 5. **User Checkpoint Approval (before any GitHub push / Draft PR / next milestone)**.
 
 ---
 
 ## 4. Required Verification Commands (Hard Gates)
 
-Every milestone PR / commit must pass all commands below from `/home/antigravity/fabioLiang/silverfix`:
+Every milestone PR / commit must pass the unified gate runner from `/home/antigravity/fabioLiang/silverfix`:
 
 ```bash
-# 1. Workspace TypeScript strict check
+# Run all 4 Hard Gates in sequence (recommended)
+bash scripts/verify-gates.sh
+
+# Equivalent individual commands:
 pnpm -r typecheck
-
-# 2. Core engine + EXIF unit test suite
 pnpm --filter @silverfix/core test
-
-# 3. Production build (root path & GitHub Pages subpath)
 pnpm --filter @silverfix/web build
 VITE_BASE_PATH=/silverfix/ pnpm --filter @silverfix/web build
 ```
