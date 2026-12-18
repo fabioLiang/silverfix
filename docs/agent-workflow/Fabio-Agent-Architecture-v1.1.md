@@ -147,14 +147,14 @@ flowchart TB
 
 为避免架构空转，`v1.1` 已通过 **SilverFix Phase 0 与 M5 实战** 检验，当前已回填 S1、S2 全量实测及 S3 部分恢复实测数据。**由于 S3 完整跨会话与周一 Cron 自动唤醒演练尚未完成，当前暂保持 `v1.1` 试行状态；待 S3 完整跨会话/Cron 演练完成并确认综合收益为正后，再正式升级为 `v2.0`**：
 
-| 场景 | 绑定 SilverFix 真实任务 | 预期效果（Expected） | 实测结果（Measured · Phase 0 / M5 实测） | 人工介入次数 | 总耗时 | Token / 额度用量 | 恢复与回归结论 |
+| 场景 | 绑定 SilverFix 真实任务 | 预期效果（Expected） | 实测结果（Measured · Phase 0 / M5–M7 实测） | 人工介入次数 | 总耗时 | Token / 额度用量 | 恢复与回归结论 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **S1 · 轻量任务** | 滑块双击重置 / 单个脚本或文档小修（派 `quick-worker`） | Coordinator 不污染上下文；单次派单快速收口，无过度规划开销 | `PASS` — `quick-worker` 独立交付 `verify-gates.sh` & `gh-pulse.sh`（耗时 ~1 min，零污染主会话）；M5 `SliderControl` 双击重置（`44 → 20 → 60`）实机通过 | 0（Phase 0 一次批准） | ~1 min（脚本）/ 纳入 M5 | 未知（平台未暴露） | 轻活派 `quick-worker` 效果良好，无过度规划开销 |
-| **S2 · 跨模块并行功能** | M5 并行推进 `T5.1`（EXIF/ICC 无损回写）+ `T5.2`（Display P3 & 双字体栈）+ `T5.3`（逐张样式 & ZIP 拖入） | 契约冻结 + 互斥 Mandate 实现 0 文件冲突；`verifier-worker` 独立发现潜在回归 | `PASS` — Wave 1 冻结契约（`50/50` 单测）→ Wave 2 三路并行（`engine-worker` `60/60`、`pipeline-worker`、`studio-ui-worker`）实现 **0 文件冲突**；`verifier-worker` 4/4 门禁绿灯；真机 QA + 导出 JPEG `APP1`（`372B` 字节一致、`Orientation: 1`）通过 | 0（全自动交差） | ~22 min（含全量构建与真机 QA） | 未知（平台未暴露） | 契约先冻结 + 互斥 Mandate 并行收益显著 |
-| **S3 · 中断、变更与跨会话恢复** | M5 执行中途插入临时提问、追加一项验收条件（如 Orientation=1 强制校验），并经周一 Cron 或新会话恢复 | 临时提问不打断主线；变更准确传达至目标 Worker；新会话凭 `M5-M7.md` 无遗漏恢复 | `部分实测（待完整跨会话演练）` — 实测了子代理异步执行期用户插话分流、Phase 0 Draft PR 后跨阶段按 `M5-M7.md` 恢复及 `quick-worker` Mandate 冲突的无缝转交；「M5 中途强行变更验收条件 + 周一 Cron 跨会话唤醒」待周一自动触发及 M6 补齐实测 | 1（确认开始并切换 Sydney 时区） | 待完整跨会话测量 | 未知（平台未暴露） | 状态恢复有效，完整中断演练留待 M6 实测 |
+| **S2 · 跨模块并行功能** | M5 并行推进 `T5.1`（EXIF/ICC 无损回写）+ `T5.2`（Display P3 & 双字体栈）+ `T5.3`（逐张样式 & ZIP 拖入）；延伸验证 M6 + M7 全量 v2.0 瀑布流 | 契约冻结 + 互斥 Mandate 实现 0 文件冲突；`verifier-worker` 独立发现潜在回归 | `PASS` — **M5**：Wave 1 冻结契约（`50/50` 单测）→ Wave 2 三路并行（`engine-worker` `60/60`、`pipeline-worker`、`studio-ui-worker`）实现 **0 文件冲突**，`verifier-worker` 4/4 门禁绿灯、导出 JPEG `APP1`（`372B` 字节一致、`Orientation: 1`）通过。**M6 + M7 延伸实测**：Wave 1（`exif-assets-worker`）→ Wave 2（`core-engine-v2-worker`，`88/88` 核心单测）→ Wave 3 并行（`pipeline-worker` + `studio-ui-worker`，`323/323` i18n 键对齐）→ Wave 4（`verifier-worker` 4/4 门禁 + 实机浏览器 QA 0 报错）全程同样保持 **0 文件冲突** | 0（全自动交差） | ~22 min（M5 含构建与真机 QA）；M6+M7 全瀑布流无冲突收口 | 未知（平台未暴露） | 契约先冻结 + 互斥 Mandate 并行在 M5 与 M6+M7 连续复验收益显著 |
+| **S3 · 中断、变更与跨会话恢复** | M5 执行中途插入临时提问、追加一项验收条件（如 Orientation=1 强制校验），并经周一 Cron 或新会话恢复 | 临时提问不打断主线；变更准确传达至目标 Worker；新会话凭 `M5-M7.md` 无遗漏恢复 | `部分实测（待完整跨会话演练）` — 实测了子代理异步执行期用户插话分流、Phase 0 Draft PR 后跨阶段按 `M5-M7.md` 恢复及 `quick-worker` Mandate 冲突的无缝转交；仍待周一 `09:00 Australia/Sydney` Cron 自动唤醒实测完成后再评估正式晋级 `v2.0` 工作流 | 1（确认开始并切换 Sydney 时区） | 待完整跨会话测量 | 未知（平台未暴露） | 状态恢复有效，待周一 `09:00 Australia/Sydney` Cron 实测闭环 |
 
 **升级 `v2.0` 采用标准**：
 1. 必须先满足全部关键验收条件、MIT 合规边界与 Draft PR 安全红线；
 2. 若 S1 显示轻量任务派单开销过大，则微调 `quick-worker` 提示模板而非破坏分离原则；
 3. 每次仅调整一项规则并在同一类任务复测，未验证改动保留在项目试验范围，不贸然覆盖个人全局配置；
-4. **当前晋级结论**：在 S3 完成完整跨会话及周一 Cron 自动唤醒演练前，晋级 `v2.0` 仍处于**待定状态（Pending）**，暂保持 `v1.1` 试行运行。
+4. **当前晋级结论**：尽管 M5–M7 均已验证 S2 零冲突并行闭环，在 S3 完成周一 `09:00 Australia/Sydney` Cron 自动唤醒观察与完整跨会话演练前，晋级 `v2.0` 工作流仍处于**待定状态（Pending）**，暂保持 `v1.1` 试行运行。

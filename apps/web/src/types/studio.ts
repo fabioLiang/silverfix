@@ -3,7 +3,10 @@ import type {
   ExifData,
   ExportFormat,
   FrameConfig,
+  GridSliceRect,
+  MainPhotoRect,
   ParsedExifResult,
+  PresetCategory,
 } from '@silverfix/core'
 
 export type ThemeMode = 'dark' | 'light'
@@ -26,6 +29,10 @@ export interface PhotoItem {
   configOverride?: FrameConfig | null
   overridePresetId?: string | null
   isWideGamut?: boolean
+  extractedPalette?: string[]
+  paletteOverride?: string[] | null
+  hasHdrGainMap?: boolean
+  sourceFormat?: 'standard' | 'raw' | 'heic' | 'hdr'
   status: 'idle' | 'rendering' | 'done' | 'error'
   progress: number
   errorMsg?: string
@@ -40,6 +47,7 @@ export interface PreviewRenderOutput {
   originalHeight: number
   renderMs: number
   clamped: boolean
+  extractedPalette?: string[]
 }
 
 export interface StoredFontRecord {
@@ -83,6 +91,7 @@ export interface ExportPipelineOptions {
   preserveExif: boolean
   stripGps: boolean
   preserveIccProfile: boolean
+  preserveGainMap?: boolean
   colorSpace: ColorSpaceMode
 }
 
@@ -92,6 +101,16 @@ export interface RenderRequestOptions {
   maxPreviewEdge?: number
   colorSpace?: ColorSpaceMode
   customFonts?: WorkerCustomFontPayload[]
+  paletteOverride?: string[] | null
 }
 
-export type { ColorSpaceMode, ExifData, ExportFormat, FrameConfig, ParsedExifResult }
+export type {
+  ColorSpaceMode,
+  ExifData,
+  ExportFormat,
+  FrameConfig,
+  GridSliceRect,
+  MainPhotoRect,
+  ParsedExifResult,
+  PresetCategory,
+}

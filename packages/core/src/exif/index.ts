@@ -21,3 +21,15 @@ export {
   injectMetadataIntoBytes,
   injectMetadataIntoBlob,
 } from './metadata-injector'
+
+export {
+  detectUltraHdrGainMap,
+  computeNeutralGainMapLevel,
+  assembleUltraHdrJpeg,
+} from './ultrahdr'
+
+export { isRawCameraFileName, extractRawEmbeddedPreview } from './raw-preview'
+
+export { resolveOfflineLocation } from './geo'
+export { OFFLINE_GEO_CITIES } from './geo-data'
+

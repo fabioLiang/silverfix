@@ -8,7 +8,7 @@ import {
 import { exportSinglePhoto, getExportFileName } from '../services/export/single-export'
 import { selectActiveConfig, studioStore, useStudioStore } from '../store/useStudioStore'
 import type { ColorSpaceMode, ExportFormat } from '../types/studio'
-import { ArchiveIcon, CloseIcon, DownloadIcon, FolderIcon } from './Icons'
+import { ArchiveIcon, CloseIcon, DownloadIcon, FolderIcon, GridSliceIcon } from './Icons'
 import { SliderControl } from './ui/SliderControl'
 import { Switch } from './ui/Switch'
 
@@ -233,6 +233,25 @@ export function ExportBar() {
               }
             />
           </div>
+
+          <div
+            className="sf-export-switch-row"
+            data-disabled={exportFormat !== 'image/jpeg' ? 'true' : undefined}
+          >
+            <label htmlFor="sf-exp-hdr" className="sf-export-switch-label">
+              {t(locale, 'export.preserveGainMap')}
+            </label>
+            <Switch
+              id="sf-exp-hdr"
+              checked={exportOptions.preserveGainMap !== false}
+              disabled={exportFormat !== 'image/jpeg'}
+              ariaLabel={t(locale, 'export.preserveGainMap')}
+              data-testid="toggle-preserve-gainmap"
+              onCheckedChange={(checked) =>
+                studioStore.setExportOptions({ preserveGainMap: checked })
+              }
+            />
+          </div>
         </div>
 
         <div className="sf-row">
@@ -325,6 +344,20 @@ export function ExportBar() {
               <span>{t(locale, 'export.dirBtn', { count: photos.length })}</span>
             </button>
           )}
+
+          <button
+            type="button"
+            className="sf-btn sf-btn-outline"
+            disabled={!selectedPhoto || exporting}
+            onClick={() => {
+              studioStore.setMobileSheet('none')
+              studioStore.setActiveModal('grid-slicer')
+            }}
+            data-testid="open-grid-slicer-btn"
+          >
+            <GridSliceIcon size={12} />
+            <span>{t(locale, 'export.gridSlicerBtn')}</span>
+          </button>
         </div>
       )}
     </div>

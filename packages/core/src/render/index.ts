@@ -21,8 +21,29 @@ export {
   acquire2DContext,
 } from './color-space'
 
+export { drawHighQualityImage } from './resample'
+
+export {
+  type EditorialRenderParams,
+  type EditorialRenderOutput,
+  DEFAULT_PALETTE_BAR_OPTIONS,
+  DEFAULT_COLOR_WALK_OPTIONS,
+  DEFAULT_FILM_FRAME_OPTIONS,
+  DEFAULT_LIQUID_GLASS_OPTIONS,
+  DEFAULT_CORNER_MINIMAL_OPTIONS,
+  extractSwatchesFromDrawable,
+  renderSlotTextLine,
+  renderPaletteBarLayout,
+  renderColorWalkLayout,
+  renderFilmFrameLayout,
+  renderLiquidGlassLayout,
+  renderCornerMinimalLayout,
+  renderEditorialLayout,
+} from './editorial-renderers'
+
 export {
   createDefaultCanvasFactory,
   createDefaultAssetLoader,
   renderWatermark,
 } from './compositor'
+

@@ -40,6 +40,8 @@ export function LiveCanvasViewport({
     () => photos.find((p) => p.id === selectedPhotoId) ?? null,
     [photos, selectedPhotoId],
   )
+  const selectedPhotoRef = useRef(selectedPhoto)
+  selectedPhotoRef.current = selectedPhoto
 
   const bridgeRef = useRef<PreviewRenderBridge | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -76,14 +78,23 @@ export function LiveCanvasViewport({
     }
   }, [zoom, selectedPhotoId])
 
-  // Schedule preview render whenever active photo, config, or custom fonts change
+  const activePhotoId = selectedPhoto?.id ?? null
+  const activePhotoFile = selectedPhoto?.file ?? null
+  const activePhotoExifOverrides = selectedPhoto?.exifOverrides
+  const activePhotoCustomBrandKey = selectedPhoto?.customBrandKey
+  const activePhotoCustomLogoUrl = selectedPhoto?.customLogoUrl
+  const activePhotoWideGamut = selectedPhoto?.isWideGamut
+  const activePhotoPaletteOverride = selectedPhoto?.paletteOverride
+
+  // Schedule preview render whenever active photo inputs, config, or custom fonts change
   useEffect(() => {
     const bridge = bridgeRef.current
     if (!bridge) {
       return
     }
 
-    if (!selectedPhoto) {
+    const photo = selectedPhotoRef.current
+    if (!photo || !activePhotoId) {
       bridge.cancel()
       setRendering(false)
       setRenderError(null)
@@ -106,7 +117,7 @@ export function LiveCanvasViewport({
     }))
 
     bridge.schedule(
-      selectedPhoto,
+      photo,
       config,
       {
         format: 'image/jpeg',
@@ -114,8 +125,12 @@ export function LiveCanvasViewport({
         maxPreviewEdge: 1400,
         colorSpace: exportOptions.colorSpace,
         customFonts: customFontPayloads.length > 0 ? customFontPayloads : undefined,
+        paletteOverride: activePhotoPaletteOverride,
       },
       (output) => {
+        if (output.extractedPalette && output.extractedPalette.length > 0) {
+          studioStore.setPhotoExtractedPalette(photo.id, output.extractedPalette)
+        }
         setPreview((prev) => {
           if (prev?.blobUrl && prev.blobUrl !== output.blobUrl && prev.blobUrl.startsWith('blob:')) {
             URL.revokeObjectURL(prev.blobUrl)
@@ -139,7 +154,19 @@ export function LiveCanvasViewport({
         }
       },
     )
-  }, [selectedPhoto, config, customFonts, exportOptions.colorSpace, onInitialRenderComplete])
+  }, [
+    activePhotoId,
+    activePhotoFile,
+    activePhotoExifOverrides,
+    activePhotoCustomBrandKey,
+    activePhotoCustomLogoUrl,
+    activePhotoWideGamut,
+    activePhotoPaletteOverride,
+    config,
+    customFonts,
+    exportOptions.colorSpace,
+    onInitialRenderComplete,
+  ])
 
   const handleFileInput = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -294,7 +321,7 @@ export function LiveCanvasViewport({
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp,.zip,application/zip"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif,.arw,.cr2,.cr3,.nef,.dng,.raf,.rw2,.orf,.pef,.srw,.zip,application/zip"
             multiple
             className="sf-sr-only"
             onChange={handleFileInput}

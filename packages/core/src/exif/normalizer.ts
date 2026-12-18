@@ -421,6 +421,7 @@ const BUILTIN_KEY_SET = new Set([
   'ExposureCompensation',
   'MeteringMode',
   'WhiteBalance',
+  'Location',
 ])
 
 export function normalizeExif(
@@ -467,6 +468,7 @@ export function normalizeExif(
   )
   assignIfPresent('MeteringMode', normalizeMeteringMode(cleanString(raw.MeteringMode)))
   assignIfPresent('WhiteBalance', normalizeWhiteBalance(cleanString(raw.WhiteBalance)))
+  assignIfPresent('Location', cleanString(raw.Location))
 
   for (const [key, value] of Object.entries(raw)) {
     if (!BUILTIN_KEY_SET.has(key) && typeof value === 'string') {

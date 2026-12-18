@@ -69,6 +69,7 @@ export async function exportSinglePhoto(
     preserveExif: exportOpts?.preserveExif,
     stripGps: exportOpts?.stripGps,
     preserveIccProfile: exportOpts?.preserveIccProfile,
+    preserveGainMap: exportOpts?.preserveGainMap,
   })
   const fileName = getExportFileName(photo.fileName, format)
   triggerBlobDownload(result.blob, fileName)

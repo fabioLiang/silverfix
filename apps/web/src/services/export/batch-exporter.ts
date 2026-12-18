@@ -153,6 +153,7 @@ export async function exportBatchAsZip(
         preserveExif: exportOpts?.preserveExif,
         stripGps: exportOpts?.stripGps,
         preserveIccProfile: exportOpts?.preserveIccProfile,
+        preserveGainMap: exportOpts?.preserveGainMap,
       })
 
       if (signal.aborted) {
@@ -341,6 +342,7 @@ export async function exportBatchToDirectory(
         preserveExif: exportOpts?.preserveExif,
         stripGps: exportOpts?.stripGps,
         preserveIccProfile: exportOpts?.preserveIccProfile,
+        preserveGainMap: exportOpts?.preserveGainMap,
       })
 
       if (signal.aborted) {

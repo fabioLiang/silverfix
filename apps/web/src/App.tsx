@@ -5,6 +5,7 @@ import { ExportBar } from './components/ExportBar'
 import { FilmstripSidebar } from './components/FilmstripSidebar'
 import { FontManagerModal } from './components/FontManagerModal'
 import { FramePanel } from './components/FramePanel'
+import { GridSlicerModal } from './components/GridSlicerModal'
 import { HeaderBar } from './components/HeaderBar'
 import { CloseIcon, UploadIcon } from './components/Icons'
 import { InspectorPanel, PresetSelectorGrid, StyleScopeBar } from './components/InspectorPanel'
@@ -13,14 +14,12 @@ import { PresetManagerModal } from './components/PresetManagerModal'
 import { TemplateEditorPanel } from './components/TemplateEditorPanel'
 import { ToastContainer } from './components/ToastContainer'
 import { t } from './i18n'
+import { isSupportedImportFile } from './services/decode/format-decoder'
 import { extractImageFilesFromZip, isZipFile } from './services/import/zip-reader'
 import { createPhotoItemFromFile, loadBuiltinSamples } from './services/samples'
 import { listLogos, listPresets, loadAndRegisterAllFonts } from './services/storage/asset-db'
 import { studioStore, useStudioStore } from './store/useStudioStore'
 import type { MobileSheetTab, PhotoItem } from './types/studio'
-
-const ACCEPTED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp'])
-const ACCEPTED_IMAGE_EXT = /\.(jpe?g|png|webp)$/i
 
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -31,13 +30,6 @@ function isEditableElement(target: EventTarget | null): boolean {
     return true
   }
   return target.isContentEditable
-}
-
-function isSupportedImageFile(file: File): boolean {
-  if (file.type && ACCEPTED_IMAGE_MIME.has(file.type.toLowerCase())) {
-    return true
-  }
-  return ACCEPTED_IMAGE_EXT.test(file.name)
 }
 
 export default function App() {
@@ -65,14 +57,14 @@ export default function App() {
           try {
             const extracted = await extractImageFilesFromZip(file)
             for (const entryFile of extracted) {
-              if (isSupportedImageFile(entryFile)) {
+              if (!isZipFile(entryFile) && isSupportedImportFile(entryFile)) {
                 candidates.push({ file: entryFile, fromZip: true })
               }
             }
           } catch {
             // Skip unreadable or invalid ZIP archive
           }
-        } else if (isSupportedImageFile(file)) {
+        } else if (isSupportedImportFile(file)) {
           candidates.push({ file, fromZip: false })
         }
       }
@@ -87,16 +79,31 @@ export default function App() {
 
       const imported: PhotoItem[] = []
       let zipImportedCount = 0
+      let heicUnsupportedCount = 0
+      let rawPreviewFailedCount = 0
+
       for (const entry of candidates) {
         try {
-          const item = await createPhotoItemFromFile(entry.file, entry.file.name, false)
+          const item = await createPhotoItemFromFile(entry.file, entry.file.name, false, locale)
           imported.push(item)
           if (entry.fromZip) {
             zipImportedCount++
           }
-        } catch {
-          // Skip unreadable image file
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err)
+          if (msg.includes('HEIC_UNSUPPORTED_BROWSER')) {
+            heicUnsupportedCount++
+          } else if (msg.includes('RAW_PREVIEW_NOT_FOUND')) {
+            rawPreviewFailedCount++
+          }
         }
+      }
+
+      if (heicUnsupportedCount > 0) {
+        studioStore.pushToast('error', t(locale, 'toast.heicUnsupported'))
+      }
+      if (rawPreviewFailedCount > 0) {
+        studioStore.pushToast('error', t(locale, 'toast.rawPreviewFailed'))
       }
 
       if (imported.length > 0) {
@@ -107,7 +114,7 @@ export default function App() {
             count: imported.length,
           }),
         )
-      } else {
+      } else if (heicUnsupportedCount === 0 && rawPreviewFailedCount === 0) {
         studioStore.pushToast(
           'error',
           zipCount > 0 ? t(locale, 'toast.zipEmpty') : t(locale, 'toast.importUnsupported'),
@@ -441,6 +448,7 @@ export default function App() {
 
       <FontManagerModal />
       <PresetManagerModal />
+      <GridSlicerModal />
       <ToastContainer />
     </div>
   )

@@ -93,7 +93,7 @@ describe('parseExifFromBuffer on real sample JPEGs', () => {
     })
   })
 
-  it('returns hasExif=false without throwing for empty or non-EXIF buffers', async () => {
+  it('returns hasExif=false and gps=null without throwing for empty or non-EXIF buffers', async () => {
     const emptyResult = await parseExifFromBuffer(new Uint8Array(0))
     expect(emptyResult).toEqual({
       raw: {},
@@ -101,6 +101,7 @@ describe('parseExifFromBuffer on real sample JPEGs', () => {
       brandKey: null,
       orientation: 1,
       hasExif: false,
+      gps: null,
     })
 
     const randomResult = await parseExifFromBuffer(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]))
@@ -110,12 +111,112 @@ describe('parseExifFromBuffer on real sample JPEGs', () => {
       brandKey: null,
       orientation: 1,
       hasExif: false,
+      gps: null,
     })
 
     const invalidText = await parseExifFromBuffer(new TextEncoder().encode('not an image'))
     expect(invalidText.hasExif).toBe(false)
     expect(invalidText.brandKey).toBeNull()
     expect(invalidText.orientation).toBe(1)
+    expect(invalidText.gps).toBeNull()
+  })
+
+  it('extracts finite latitude and longitude into ParsedExifResult.gps when GPS IFD is present', async () => {
+    // Build minimal JPEG with EXIF APP1 containing Make + GPS IFD (30.2741 N, 120.1551 E — Hangzhou)
+    const tiffSize = 240
+    const exifPayload = new Uint8Array(6 + tiffSize)
+    const header = 'Exif\0\0'
+    for (let i = 0; i < header.length; i++) {
+      exifPayload[i] = header.charCodeAt(i)
+    }
+    const tiff = 6
+    exifPayload[tiff] = 0x49
+    exifPayload[tiff + 1] = 0x49
+    const view = new DataView(exifPayload.buffer)
+    view.setUint16(tiff + 2, 42, true)
+    view.setUint32(tiff + 4, 8, true)
+
+    // IFD0 at TIFF+8: 2 entries (Make, GPSInfoIFDPointer)
+    const ifd0 = tiff + 8
+    view.setUint16(ifd0, 2, true)
+    // Make = "SONY" (inline 4 bytes? 5 bytes with NUL -> write at offset 50)
+    const makeRel = 50
+    const makeBytes = 'SONY\0'
+    for (let i = 0; i < makeBytes.length; i++) {
+      exifPayload[tiff + makeRel + i] = makeBytes.charCodeAt(i)
+    }
+    view.setUint16(ifd0 + 2, 0x010f, true)
+    view.setUint16(ifd0 + 4, 2, true)
+    view.setUint32(ifd0 + 6, 5, true)
+    view.setUint32(ifd0 + 10, makeRel, true)
+
+    const gpsIfdRel = 80
+    view.setUint16(ifd0 + 14, 0x8825, true)
+    view.setUint16(ifd0 + 16, 4, true)
+    view.setUint32(ifd0 + 18, 1, true)
+    view.setUint32(ifd0 + 22, gpsIfdRel, true)
+    view.setUint32(ifd0 + 26, 0, true)
+
+    // GPS IFD at TIFF+80: 4 entries
+    const gpsIfd = tiff + gpsIfdRel
+    view.setUint16(gpsIfd, 4, true)
+    const latRel = 150
+    const lonRel = 180
+
+    // GPSLatitudeRef = 'N'
+    view.setUint16(gpsIfd + 2, 0x0001, true)
+    view.setUint16(gpsIfd + 4, 2, true)
+    view.setUint32(gpsIfd + 6, 2, true)
+    exifPayload[gpsIfd + 10] = 0x4e
+
+    // GPSLatitude = 30 deg, 16 min, 26.76 sec
+    view.setUint16(gpsIfd + 14, 0x0002, true)
+    view.setUint16(gpsIfd + 16, 5, true)
+    view.setUint32(gpsIfd + 18, 3, true)
+    view.setUint32(gpsIfd + 22, latRel, true)
+
+    // GPSLongitudeRef = 'E'
+    view.setUint16(gpsIfd + 26, 0x0003, true)
+    view.setUint16(gpsIfd + 28, 2, true)
+    view.setUint32(gpsIfd + 30, 2, true)
+    exifPayload[gpsIfd + 34] = 0x45
+
+    // GPSLongitude = 120 deg, 9 min, 18.36 sec
+    view.setUint16(gpsIfd + 38, 0x0004, true)
+    view.setUint16(gpsIfd + 40, 5, true)
+    view.setUint32(gpsIfd + 42, 3, true)
+    view.setUint32(gpsIfd + 46, lonRel, true)
+    view.setUint32(gpsIfd + 50, 0, true)
+
+    const writeRational = (abs: number, num: number, den: number) => {
+      view.setUint32(abs, num, true)
+      view.setUint32(abs + 4, den, true)
+    }
+    writeRational(tiff + latRel, 30, 1)
+    writeRational(tiff + latRel + 8, 16, 1)
+    writeRational(tiff + latRel + 16, 2676, 100)
+
+    writeRational(tiff + lonRel, 120, 1)
+    writeRational(tiff + lonRel + 8, 9, 1)
+    writeRational(tiff + lonRel + 16, 1836, 100)
+
+    const app1Len = 2 + exifPayload.length
+    const jpeg = new Uint8Array(2 + 2 + app1Len + 2)
+    jpeg[0] = 0xff
+    jpeg[1] = 0xd8
+    jpeg[2] = 0xff
+    jpeg[3] = 0xe1
+    jpeg[4] = (app1Len >>> 8) & 0xff
+    jpeg[5] = app1Len & 0xff
+    jpeg.set(exifPayload, 6)
+    jpeg[jpeg.length - 2] = 0xff
+    jpeg[jpeg.length - 1] = 0xd9
+
+    const result = await parseExifFromBuffer(jpeg)
+    expect(result.hasExif).toBe(true)
+    expect(result.gps).not.toBeNull()
+    expect(result.gps!.latitude).toBeCloseTo(30.2741, 3)
+    expect(result.gps!.longitude).toBeCloseTo(120.1551, 3)
   })
 })
 

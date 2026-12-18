@@ -10,3 +10,6 @@ export {
   computeCenteredLayout,
   computeSplitBarLayout,
 } from './geometry'
+
+export { type GridSliceOptions, computeGridSlices } from './grid-slicer'
+

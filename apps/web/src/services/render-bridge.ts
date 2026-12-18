@@ -101,6 +101,11 @@ function cloneFrameConfig(source: FrameConfig): FrameConfig {
     splitBar: {
       ...source.splitBar,
     },
+    paletteBar: source.paletteBar ? { ...source.paletteBar } : undefined,
+    colorWalk: source.colorWalk ? { ...source.colorWalk } : undefined,
+    filmFrame: source.filmFrame ? { ...source.filmFrame } : undefined,
+    liquidGlass: source.liquidGlass ? { ...source.liquidGlass } : undefined,
+    cornerMinimal: source.cornerMinimal ? { ...source.cornerMinimal } : undefined,
   }
 }
 
@@ -210,6 +215,7 @@ export async function renderOnMainThread(
       quality: options.quality,
       maxPreviewEdge: options.maxPreviewEdge,
       colorSpace: options.colorSpace,
+      paletteOverride: options.paletteOverride,
       assetBaseUrl: baseUrl,
       canvasFactory: createDefaultCanvasFactory(),
       assetLoader: createDefaultAssetLoader(baseUrl),
@@ -406,6 +412,8 @@ export class PreviewRenderBridge {
       const previewOptions: RenderRequestOptions = {
         ...options,
         colorSpace: resolveEffectiveColorSpace(photo, options.colorSpace),
+        paletteOverride:
+          options.paletteOverride !== undefined ? options.paletteOverride : photo.paletteOverride,
       }
 
       if (this.workerClient.isAvailable) {
@@ -447,6 +455,7 @@ export class PreviewRenderBridge {
         originalHeight: renderResult.originalHeight,
         renderMs: renderResult.renderMs,
         clamped: renderResult.clamped,
+        extractedPalette: renderResult.extractedPalette,
       })
     } catch (err) {
       if (this.isStale(jobId)) {
@@ -472,6 +481,8 @@ export async function renderFullResolution(
     preserveExif?: boolean
     stripGps?: boolean
     preserveIccProfile?: boolean
+    preserveGainMap?: boolean
+    paletteOverride?: string[] | null
   },
 ): Promise<RenderResult> {
   const { exif, config } = resolveEffectivePhotoRender(photo, baseConfig)
@@ -482,6 +493,8 @@ export async function renderFullResolution(
     maxPreviewEdge: undefined,
     colorSpace: resolveEffectiveColorSpace(photo, options.colorSpace),
     customFonts: options.customFonts,
+    paletteOverride:
+      options.paletteOverride !== undefined ? options.paletteOverride : photo.paletteOverride,
   }
 
   let result: RenderResult | null = null
@@ -507,23 +520,58 @@ export async function renderFullResolution(
     result = await renderOnMainThread(photo.file, exif, config, fullOptions)
   }
 
-  if (options.preserveExif !== false || options.preserveIccProfile !== false) {
+  const shouldInjectMetadata =
+    options.preserveExif !== false || options.preserveIccProfile !== false
+  const shouldPreserveGainMap =
+    options.format === 'image/jpeg' &&
+    options.preserveGainMap !== false &&
+    Boolean(photo.hasHdrGainMap) &&
+    Boolean(result.mainRect)
+
+  if (shouldInjectMetadata || shouldPreserveGainMap) {
+    let sourceBytes: Uint8Array | null = null
     try {
-      const sourceBytes = new Uint8Array(await photo.file.arrayBuffer())
-      const injectedBlob = await injectMetadataIntoBlob(result.blob, sourceBytes, {
-        format: options.format,
-        width: result.width,
-        height: result.height,
-        preserveExif: options.preserveExif ?? true,
-        stripGps: options.stripGps ?? true,
-        preserveIccProfile: options.preserveIccProfile ?? true,
-      })
+      sourceBytes = new Uint8Array(await photo.file.arrayBuffer())
+    } catch {
+      sourceBytes = null
+    }
+
+    let finalBlob = result.blob
+
+    if (shouldInjectMetadata && sourceBytes) {
+      try {
+        finalBlob = await injectMetadataIntoBlob(finalBlob, sourceBytes, {
+          format: options.format,
+          width: result.width,
+          height: result.height,
+          preserveExif: options.preserveExif ?? true,
+          stripGps: options.stripGps ?? true,
+          preserveIccProfile: options.preserveIccProfile ?? true,
+        })
+      } catch {
+        // Keep current rendered blob if EXIF/ICC injection fails
+      }
+    }
+
+    if (shouldPreserveGainMap && sourceBytes) {
+      try {
+        const { preserveUltraHdrOnExport } = await import('./hdr/ultrahdr-pipeline')
+        finalBlob = await preserveUltraHdrOnExport(
+          finalBlob,
+          sourceBytes,
+          result,
+          options.quality,
+        )
+      } catch {
+        // Keep primary JPEG blob if Ultra HDR Gain Map preservation fails
+      }
+    }
+
+    if (finalBlob !== result.blob) {
       return {
         ...result,
-        blob: injectedBlob,
+        blob: finalBlob,
       }
-    } catch {
-      return result
     }
   }
 

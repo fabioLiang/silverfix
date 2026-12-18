@@ -1,5 +1,6 @@
 import { extractJpegMetadata, parseExifFromBuffer } from '@silverfix/core'
-import type { PhotoItem } from '../types/studio'
+import type { Locale, PhotoItem } from '../types/studio'
+import { decodeInputPhotoFile } from './decode/format-decoder'
 import { resolvePublicUrl } from './logo-rasterizer'
 
 const THUMB_MAX_WIDTH = 320
@@ -62,32 +63,68 @@ async function readImageDimensionsAndThumb(
 }
 
 /**
- * Parses EXIF metadata, measures natural dimensions, generates a lightweight 320px JPEG
- * thumbnail data URL, and constructs a ready-to-render PhotoItem.
+ * Decodes RAW/HEIC/HDR/standard inputs, parses EXIF metadata from original bytes, lazily resolves
+ * offline GPS locations, generates a 320px thumbnail, and constructs a ready-to-render PhotoItem.
  */
 export async function createPhotoItemFromFile(
   file: File | Blob,
   fileName?: string,
   isSample = false,
+  locale: Locale = 'zh-CN',
 ): Promise<PhotoItem> {
   const resolvedName =
     fileName || (typeof File !== 'undefined' && file instanceof File && file.name ? file.name : 'photo.jpg')
 
-  const buffer = await file.arrayBuffer()
-  const parsedExif = await parseExifFromBuffer(buffer)
+  const { renderBlob, rawBytes, sourceFormat, hasHdrGainMap } = await decodeInputPhotoFile(
+    file,
+    resolvedName,
+  )
+
+  let parsedExif = await parseExifFromBuffer(rawBytes)
+  if (!parsedExif.hasExif && renderBlob !== file) {
+    try {
+      const fallbackExif = await parseExifFromBuffer(renderBlob)
+      if (fallbackExif.hasExif || fallbackExif.gps) {
+        parsedExif = fallbackExif
+      }
+    } catch {
+      // Keep original parsedExif result
+    }
+  }
+
+  if (parsedExif.gps && !parsedExif.normalized.Location) {
+    try {
+      const { resolveLocationFromGps } = await import('./decode/geo-resolver')
+      const resolvedLocation = resolveLocationFromGps(
+        parsedExif.gps.latitude,
+        parsedExif.gps.longitude,
+        locale,
+      )
+      if (resolvedLocation) {
+        parsedExif.normalized.Location = resolvedLocation
+        if (!parsedExif.raw.Location) {
+          parsedExif.raw.Location = resolvedLocation
+        }
+      }
+    } catch {
+      // Offline GPS lookup failure should never block photo import
+    }
+  }
+
   let isWideGamut = false
   try {
-    isWideGamut = extractJpegMetadata(new Uint8Array(buffer)).isWideGamut
+    isWideGamut = extractJpegMetadata(rawBytes).isWideGamut
   } catch {
     isWideGamut = false
   }
-  const { width, height, thumbnailUrl } = await readImageDimensionsAndThumb(file)
-  const objectUrl = URL.createObjectURL(file)
+
+  const { width, height, thumbnailUrl } = await readImageDimensionsAndThumb(renderBlob)
+  const objectUrl = URL.createObjectURL(renderBlob)
 
   return {
     id: createPhotoId(),
     fileName: resolvedName,
-    file,
+    file: renderBlob,
     objectUrl,
     thumbnailUrl,
     width,
@@ -98,7 +135,11 @@ export async function createPhotoItemFromFile(
     customLogoUrl: null,
     configOverride: null,
     overridePresetId: null,
+    extractedPalette: undefined,
+    paletteOverride: null,
     isWideGamut,
+    hasHdrGainMap,
+    sourceFormat,
     status: 'idle',
     progress: 0,
     isSample,
@@ -110,6 +151,7 @@ export async function createPhotoItemFromFile(
  */
 export async function loadBuiltinSamples(
   baseUrl: string = import.meta.env.BASE_URL || '/',
+  locale: Locale = 'zh-CN',
 ): Promise<PhotoItem[]> {
   return Promise.all(
     BUILTIN_SAMPLES.map(async (sample) => {
@@ -119,7 +161,7 @@ export async function loadBuiltinSamples(
         throw new Error(`HTTP ${response.status} loading sample ${sample.path}`)
       }
       const blob = await response.blob()
-      return createPhotoItemFromFile(blob, sample.fileName, true)
+      return createPhotoItemFromFile(blob, sample.fileName, true, locale)
     }),
   )
 }
