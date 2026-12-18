@@ -8,7 +8,7 @@ import {
   type VerticalAlign,
 } from '@silverfix/core'
 import { t } from '../i18n'
-import { studioStore, useStudioStore } from '../store/useStudioStore'
+import { selectActiveConfig, studioStore, useStudioStore } from '../store/useStudioStore'
 import { ChevronDownIcon, ChevronUpIcon, FontIcon, PlusIcon, TrashIcon } from './Icons'
 import { CollapsibleSection } from './ui/CollapsibleSection'
 import { SliderControl } from './ui/SliderControl'
@@ -40,6 +40,24 @@ const BUILTIN_FONT_OPTIONS = [
     key: 'system',
     labelKey: 'templates.fontSystem' as const,
     value: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+  },
+]
+
+const BUILTIN_CJK_FONT_OPTIONS = [
+  {
+    key: 'cjk-sans',
+    labelKey: 'templates.cjkFontSans' as const,
+    value: "'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif",
+  },
+  {
+    key: 'cjk-serif',
+    labelKey: 'templates.cjkFontSerif' as const,
+    value: "'Songti SC', 'Noto Serif CJK SC', Georgia, serif",
+  },
+  {
+    key: 'cjk-kai',
+    labelKey: 'templates.cjkFontKai' as const,
+    value: "'Kaiti SC', 'LXGW WenKai', cursive, serif",
   },
 ]
 
@@ -88,12 +106,35 @@ function resolveFontOptionValue(
   return builtin?.value ?? BUILTIN_FONT_OPTIONS[0].value
 }
 
+function resolveCjkFontOptionValue(
+  cjkFontFamily: string | undefined,
+  customFonts: ReadonlyArray<{ family: string }>,
+): string {
+  if (!cjkFontFamily || !cjkFontFamily.trim()) {
+    return ''
+  }
+  const customMatch = customFonts.find(
+    (f) =>
+      cjkFontFamily === f.family ||
+      cjkFontFamily.includes(`"${f.family}"`) ||
+      cjkFontFamily.includes(`'${f.family}'`),
+  )
+  if (customMatch) {
+    return `"${customMatch.family}", sans-serif`
+  }
+  const builtin = BUILTIN_CJK_FONT_OPTIONS.find(
+    (opt) => cjkFontFamily === opt.value || cjkFontFamily.includes(opt.value.split(',')[0]),
+  )
+  return builtin?.value ?? ''
+}
+
 export function TemplateEditorPanel() {
   const locale = useStudioStore((s) => s.locale)
-  const config = useStudioStore((s) => s.config)
+  const config = useStudioStore(selectActiveConfig)
   const customFonts = useStudioStore((s) => s.customFonts)
 
   const idPrefix = useId()
+  const resetHint = t(locale, 'slider.resetHint')
   const snapshot = () => studioStore.pushHistorySnapshot()
 
   const [activeSplitField, setActiveSplitField] =
@@ -171,6 +212,7 @@ export function TemplateEditorPanel() {
       verticalAlign: 'baseline',
       font: {
         fontFamily: config.defaultFont,
+        cjkFontFamily: config.defaultCjkFont,
         sizePercent: 2.0,
         bold: false,
         italic: false,
@@ -284,14 +326,32 @@ export function TemplateEditorPanel() {
     </>
   )
 
+  const renderCjkFontOptions = (includeInherit = false) => (
+    <>
+      {includeInherit ? (
+        <option value="__inherit__">{t(locale, 'templates.inheritCjkFont')}</option>
+      ) : (
+        <option value="">{t(locale, 'templates.cjkFontAuto')}</option>
+      )}
+      {BUILTIN_CJK_FONT_OPTIONS.map((opt) => (
+        <option key={opt.key} value={opt.value}>
+          {t(locale, opt.labelKey)}
+        </option>
+      ))}
+      {customFonts.map((font) => (
+        <option key={font.id} value={`"${font.family}", sans-serif`}>
+          {font.family}
+        </option>
+      ))}
+    </>
+  )
+
   return (
     <div>
       <CollapsibleSection title={t(locale, 'templates.heading')} defaultOpen>
         <div className="sf-field-col">
           <div className="sf-row">
-            <label htmlFor={`${idPrefix}-default-font`} className="sf-label">
-              {t(locale, 'templates.defaultFont')}
-            </label>
+            <span className="sf-label">{t(locale, 'templates.defaultFont')}</span>
             <button
               type="button"
               className="sf-link-btn"
@@ -302,24 +362,64 @@ export function TemplateEditorPanel() {
               <span>{t(locale, 'templates.manageFonts')}</span>
             </button>
           </div>
-          <select
-            id={`${idPrefix}-default-font`}
-            className="sf-select"
-            value={resolveFontOptionValue(config.defaultFont, customFonts)}
-            onChange={(e) => {
-              const nextFont = e.target.value
-              studioStore.setConfig((prev) => ({
-                ...prev,
-                defaultFont: nextFont,
-                templates: prev.templates.map((line) => ({
-                  ...line,
-                  font: { ...line.font, fontFamily: nextFont },
-                })),
-              }))
-            }}
-          >
-            {renderFontOptions(false)}
-          </select>
+
+          <div className="sf-font-pair-grid">
+            <div className="sf-field-col">
+              <label htmlFor={`${idPrefix}-default-font`} className="sf-label-muted">
+                {t(locale, 'templates.defaultLatinFont')}
+              </label>
+              <select
+                id={`${idPrefix}-default-font`}
+                className="sf-select"
+                data-testid="default-latin-font-select"
+                value={resolveFontOptionValue(config.defaultFont, customFonts)}
+                onChange={(e) => {
+                  const nextFont = e.target.value
+                  studioStore.setConfig((prev) => ({
+                    ...prev,
+                    defaultFont: nextFont,
+                    templates: prev.templates.map((line) => ({
+                      ...line,
+                      font: { ...line.font, fontFamily: nextFont },
+                    })),
+                  }))
+                }}
+              >
+                {renderFontOptions(false)}
+              </select>
+            </div>
+
+            <div className="sf-field-col">
+              <label htmlFor={`${idPrefix}-default-cjk-font`} className="sf-label-muted">
+                {t(locale, 'templates.defaultCjkFont')}
+              </label>
+              <select
+                id={`${idPrefix}-default-cjk-font`}
+                className="sf-select"
+                data-testid="default-cjk-font-select"
+                value={resolveCjkFontOptionValue(config.defaultCjkFont, customFonts)}
+                onChange={(e) => {
+                  const nextCjk = e.target.value || undefined
+                  studioStore.setConfig((prev) => ({
+                    ...prev,
+                    defaultCjkFont: nextCjk,
+                    templates: prev.templates.map((line) => ({
+                      ...line,
+                      font: {
+                        ...line.font,
+                        cjkFontFamily:
+                          !line.font.cjkFontFamily || line.font.cjkFontFamily === prev.defaultCjkFont
+                            ? nextCjk
+                            : line.font.cjkFontFamily,
+                      },
+                    })),
+                  }))
+                }}
+              >
+                {renderCjkFontOptions(false)}
+              </select>
+            </div>
+          </div>
         </div>
 
         {config.layoutMode === 'split-bar' ? (
@@ -386,6 +486,10 @@ export function TemplateEditorPanel() {
               const isAutoColor = !line.font.color || line.font.color.toLowerCase() === 'auto'
               const lineFontSelected = resolveFontOptionValue(
                 line.font.fontFamily || config.defaultFont,
+                customFonts,
+              )
+              const lineCjkSelected = resolveCjkFontOptionValue(
+                line.font.cjkFontFamily,
                 customFonts,
               )
 
@@ -475,26 +579,53 @@ export function TemplateEditorPanel() {
                         ))}
                       </div>
 
-                      <select
-                        className="sf-select"
-                        style={{ height: '26px', fontSize: '11.5px' }}
-                        aria-label={`${line.name} ${t(locale, 'templates.lineFont')}`}
-                        value={
-                          line.font.fontFamily === config.defaultFont
-                            ? '__inherit__'
-                            : lineFontSelected
-                        }
-                        onChange={(e) => {
-                          const nextFamily =
-                            e.target.value === '__inherit__' ? config.defaultFont : e.target.value
-                          updateLine(line.id, (prev) => ({
-                            ...prev,
-                            font: { ...prev.font, fontFamily: nextFamily },
-                          }))
-                        }}
-                      >
-                        {renderFontOptions(true)}
-                      </select>
+                      <div className="sf-font-pair-grid">
+                        <select
+                          className="sf-select"
+                          style={{ height: '26px', fontSize: '11.5px', minWidth: 0 }}
+                          aria-label={`${line.name} ${t(locale, 'templates.lineFont')}`}
+                          value={
+                            line.font.fontFamily === config.defaultFont
+                              ? '__inherit__'
+                              : lineFontSelected
+                          }
+                          onChange={(e) => {
+                            const nextFamily =
+                              e.target.value === '__inherit__' ? config.defaultFont : e.target.value
+                            updateLine(line.id, (prev) => ({
+                              ...prev,
+                              font: { ...prev.font, fontFamily: nextFamily },
+                            }))
+                          }}
+                        >
+                          {renderFontOptions(true)}
+                        </select>
+
+                        <select
+                          className="sf-select"
+                          style={{ height: '26px', fontSize: '11.5px', minWidth: 0 }}
+                          aria-label={`${line.name} ${t(locale, 'templates.lineCjkFont')}`}
+                          data-testid={`line-cjk-font-${line.id}`}
+                          value={
+                            !line.font.cjkFontFamily ||
+                            line.font.cjkFontFamily === config.defaultCjkFont
+                              ? '__inherit__'
+                              : lineCjkSelected || '__inherit__'
+                          }
+                          onChange={(e) => {
+                            const nextCjk =
+                              e.target.value === '__inherit__'
+                                ? config.defaultCjkFont
+                                : e.target.value
+                            updateLine(line.id, (prev) => ({
+                              ...prev,
+                              font: { ...prev.font, cjkFontFamily: nextCjk },
+                            }))
+                          }}
+                        >
+                          {renderCjkFontOptions(true)}
+                        </select>
+                      </div>
 
                       <SliderControl
                         label={t(locale, 'templates.sizePercent')}
@@ -503,6 +634,8 @@ export function TemplateEditorPanel() {
                         max={6}
                         step={0.05}
                         unit="%"
+                        defaultValue={index === 0 ? 2.5 : 2.0}
+                        resetTitle={resetHint}
                         onInteractionStart={snapshot}
                         onChange={(val) =>
                           updateLine(

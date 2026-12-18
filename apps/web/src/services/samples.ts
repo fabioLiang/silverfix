@@ -1,4 +1,4 @@
-import { parseExifFromBuffer } from '@silverfix/core'
+import { extractJpegMetadata, parseExifFromBuffer } from '@silverfix/core'
 import type { PhotoItem } from '../types/studio'
 import { resolvePublicUrl } from './logo-rasterizer'
 
@@ -75,6 +75,12 @@ export async function createPhotoItemFromFile(
 
   const buffer = await file.arrayBuffer()
   const parsedExif = await parseExifFromBuffer(buffer)
+  let isWideGamut = false
+  try {
+    isWideGamut = extractJpegMetadata(new Uint8Array(buffer)).isWideGamut
+  } catch {
+    isWideGamut = false
+  }
   const { width, height, thumbnailUrl } = await readImageDimensionsAndThumb(file)
   const objectUrl = URL.createObjectURL(file)
 
@@ -90,6 +96,9 @@ export async function createPhotoItemFromFile(
     exifOverrides: {},
     customBrandKey: null,
     customLogoUrl: null,
+    configOverride: null,
+    overridePresetId: null,
+    isWideGamut,
     status: 'idle',
     progress: 0,
     isSample,

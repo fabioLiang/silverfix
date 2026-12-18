@@ -4,7 +4,7 @@ import { t } from '../i18n'
 import { rasterizeAssetToBlob } from '../services/logo-rasterizer'
 import { resolveEffectivePhotoRender } from '../services/render-bridge'
 import { deleteLogo, listLogos, saveLogo } from '../services/storage/asset-db'
-import { studioStore, useStudioStore } from '../store/useStudioStore'
+import { selectActiveConfig, studioStore, useStudioStore } from '../store/useStudioStore'
 import type { StoredLogoRecord } from '../types/studio'
 import { CloseIcon, CopyIcon, ResetIcon, UploadIcon } from './Icons'
 import { CollapsibleSection } from './ui/CollapsibleSection'
@@ -14,7 +14,7 @@ const BRAND_LIST = Object.values(BRAND_REGISTRY)
 export function ExifEditorPanel() {
   const locale = useStudioStore((s) => s.locale)
   const theme = useStudioStore((s) => s.theme)
-  const config = useStudioStore((s) => s.config)
+  const config = useStudioStore(selectActiveConfig)
   const photos = useStudioStore((s) => s.photos)
   const selectedPhotoId = useStudioStore((s) => s.selectedPhotoId)
   const customLogos = useStudioStore((s) => s.customLogos)

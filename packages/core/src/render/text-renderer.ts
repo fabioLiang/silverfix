@@ -12,13 +12,22 @@ import type {
   FontStyle,
   FrameConfig,
   ImageDrawable,
+  ResolvedColorSpace,
   TextTemplateLine,
 } from '../types'
+import { acquire2DContext } from './color-space'
 
 export type TextSlot =
   | { type: 'text'; text: string; font: FontStyle }
   | { type: 'image'; imageUrl: string; font: FontStyle }
 
+export interface TextScriptSegment {
+  text: string
+  script: 'cjk' | 'latin'
+}
+
+const CJK_CHAR_PATTERN =
+  /[\u3000-\u303F\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/
 const TOKEN_SPLIT_PATTERN = /(\{[\u4E00-\u9FA5a-zA-Z0-9_]+\})/g
 const GENERIC_FONT_FAMILIES = new Set([
   'serif',
@@ -50,21 +59,13 @@ export function getDrawableSize(drawable: ImageDrawable): { width: number; heigh
   }
 }
 
-export function buildCanvasFont(
-  font: FontStyle,
-  fontSizePx: number,
-  defaultFont = 'sans-serif',
-): string {
-  const familySource = font.fontFamily || defaultFont || 'sans-serif'
-  const normalizedFamily = familySource
+function normalizeFontFamilyParts(familySource: string): string[] {
+  return familySource
     .split(',')
     .map((part) => part.trim())
     .filter(Boolean)
     .map((part) => {
-      if (
-        GENERIC_FONT_FAMILIES.has(part) ||
-        /^['"].*['"]$/.test(part)
-      ) {
+      if (GENERIC_FONT_FAMILIES.has(part) || /^['"].*['"]$/.test(part)) {
         return part
       }
       if (/[\s\d]/.test(part) && !/^[a-zA-Z_-]+$/.test(part)) {
@@ -72,11 +73,109 @@ export function buildCanvasFont(
       }
       return part
     })
-    .join(', ')
+}
+
+export function buildCanvasFont(
+  font: FontStyle,
+  fontSizePx: number,
+  defaultFont = 'sans-serif',
+): string {
+  const familySource = font.fontFamily || defaultFont || 'sans-serif'
+  const normalizedFamily = normalizeFontFamilyParts(familySource).join(', ')
 
   const stylePrefix = `${font.italic ? 'italic ' : ''}${font.bold ? 'bold ' : ''}`
   const px = Math.max(1, Number.isFinite(fontSizePx) ? fontSizePx : 12)
   return `${stylePrefix}${px}px ${normalizedFamily || 'sans-serif'}`
+}
+
+/**
+ * Splits text into contiguous 'cjk' and 'latin' runs.
+ * Whitespace stays attached to 'cjk' only when bounded on both sides by CJK characters.
+ */
+export function splitTextByScript(text: string): TextScriptSegment[] {
+  if (!text) {
+    return []
+  }
+
+  const chars = Array.from(text)
+  const segments: TextScriptSegment[] = []
+
+  const pushSegment = (segmentText: string, script: 'cjk' | 'latin') => {
+    const last = segments[segments.length - 1]
+    if (last && last.script === script) {
+      last.text += segmentText
+    } else {
+      segments.push({ text: segmentText, script })
+    }
+  }
+
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i]
+    if (CJK_CHAR_PATTERN.test(ch)) {
+      pushSegment(ch, 'cjk')
+      continue
+    }
+
+    if (/^\s$/.test(ch)) {
+      let end = i + 1
+      while (end < chars.length && /^\s$/.test(chars[end]) && !CJK_CHAR_PATTERN.test(chars[end])) {
+        end++
+      }
+      const prevIsCjk = i > 0 && CJK_CHAR_PATTERN.test(chars[i - 1])
+      const nextIsCjk = end < chars.length && CJK_CHAR_PATTERN.test(chars[end])
+      const spaceScript: 'cjk' | 'latin' = prevIsCjk && nextIsCjk ? 'cjk' : 'latin'
+      pushSegment(chars.slice(i, end).join(''), spaceScript)
+      i = end - 1
+      continue
+    }
+
+    pushSegment(ch, 'latin')
+  }
+
+  return segments
+}
+
+/**
+ * Builds a Canvas font string tailored for either 'cjk' or 'latin' script runs.
+ */
+export function buildScriptCanvasFont(
+  font: FontStyle,
+  fontSizePx: number,
+  script: 'cjk' | 'latin',
+  defaultFont = 'sans-serif',
+  defaultCjkFont?: string,
+): string {
+  const cjk = (font.cjkFontFamily || defaultCjkFont || '').trim()
+  if (script === 'latin' || !cjk) {
+    return buildCanvasFont(font, fontSizePx, defaultFont)
+  }
+
+  const cjkParts = normalizeFontFamilyParts(cjk)
+  if (cjkParts.length === 0) {
+    return buildCanvasFont(font, fontSizePx, defaultFont)
+  }
+
+  const latinParts = normalizeFontFamilyParts(font.fontFamily || defaultFont || 'sans-serif')
+  const nonGenericCjk = cjkParts.filter((part) => !GENERIC_FONT_FAMILIES.has(part))
+  const genericCjk = cjkParts.filter((part) => GENERIC_FONT_FAMILIES.has(part))
+  const ordered =
+    nonGenericCjk.length > 0
+      ? [...nonGenericCjk, ...latinParts, ...genericCjk]
+      : [...genericCjk, ...latinParts]
+
+  const combined: string[] = []
+  const seen = new Set<string>()
+  for (const part of ordered) {
+    const key = part.replace(/^['"]|['"]$/g, '').toLowerCase()
+    if (!seen.has(key)) {
+      seen.add(key)
+      combined.push(part)
+    }
+  }
+
+  const stylePrefix = `${font.italic ? 'italic ' : ''}${font.bold ? 'bold ' : ''}`
+  const px = Math.max(1, Number.isFinite(fontSizePx) ? fontSizePx : 12)
+  return `${stylePrefix}${px}px ${combined.join(', ') || 'sans-serif'}`
 }
 
 export function resolveAutoContrastColor(
@@ -130,6 +229,7 @@ function mergeFontStyle(lineFont: FontStyle, overrideFont?: FieldOverride['font'
   }
   return {
     fontFamily: overrideFont.fontFamily ?? lineFont.fontFamily,
+    cjkFontFamily: overrideFont.cjkFontFamily ?? lineFont.cjkFontFamily,
     sizePercent: overrideFont.sizePercent ?? lineFont.sizePercent,
     bold: overrideFont.bold ?? lineFont.bold,
     italic: overrideFont.italic ?? lineFont.italic,
@@ -141,6 +241,7 @@ function mergeFontStyle(lineFont: FontStyle, overrideFont?: FieldOverride['font'
 function sameFontStyle(a: FontStyle, b: FontStyle): boolean {
   return (
     a.fontFamily === b.fontFamily &&
+    (a.cjkFontFamily ?? '') === (b.cjkFontFamily ?? '') &&
     a.sizePercent === b.sizePercent &&
     a.bold === b.bold &&
     a.italic === b.italic &&
@@ -470,16 +571,14 @@ export async function measureAndRenderLine(
   isDarkBg: boolean,
   canvasFactory: CanvasFactory,
   loadAsset: (relPath: string) => Promise<ImageDrawable | null>,
+  colorSpace: ResolvedColorSpace = 'srgb',
 ): Promise<{ canvas: CanvasLike; width: number; height: number } | null> {
   if (!slots || slots.length === 0) {
     return null
   }
 
   const measureCanvas = canvasFactory(1, 1)
-  const measureCtx = measureCanvas.getContext('2d')
-  if (!measureCtx) {
-    throw new Error('measureAndRenderLine: failed to acquire 2D context')
-  }
+  const { ctx: measureCtx } = acquire2DContext(measureCanvas, colorSpace)
 
   const lineFontSizePx = Math.max(1, bgHeight * (line.font.sizePercent / 100))
   const measured: MeasuredSlot[] = []
@@ -521,16 +620,45 @@ export async function measureAndRenderLine(
       if (!slot.text) {
         continue
       }
-      measureCtx.font = buildCanvasFont(slot.font, slotFontSizePx, config.defaultFont)
-      const metrics = measureTextMetrics(measureCtx, slot.text, slotFontSizePx)
-      measured.push({
-        slot,
-        width: Math.ceil(metrics.width),
-        height: Math.ceil(metrics.ascent + metrics.descent),
-        fontSizePx: slotFontSizePx,
-        ascent: metrics.ascent,
-        descent: metrics.descent,
-      })
+      const hasCjkOverride = Boolean((slot.font.cjkFontFamily || config.defaultCjkFont || '').trim())
+      if (hasCjkOverride) {
+        const runs = splitTextByScript(slot.text)
+        let widthSum = 0
+        let maxAscent = 0
+        let maxDescent = 0
+        for (const run of runs) {
+          measureCtx.font = buildScriptCanvasFont(
+            slot.font,
+            slotFontSizePx,
+            run.script,
+            config.defaultFont,
+            config.defaultCjkFont,
+          )
+          const runMetrics = measureTextMetrics(measureCtx, run.text, slotFontSizePx)
+          widthSum += runMetrics.width
+          maxAscent = Math.max(maxAscent, runMetrics.ascent)
+          maxDescent = Math.max(maxDescent, runMetrics.descent)
+        }
+        measured.push({
+          slot,
+          width: Math.ceil(widthSum),
+          height: Math.ceil(maxAscent + maxDescent),
+          fontSizePx: slotFontSizePx,
+          ascent: maxAscent,
+          descent: maxDescent,
+        })
+      } else {
+        measureCtx.font = buildCanvasFont(slot.font, slotFontSizePx, config.defaultFont)
+        const metrics = measureTextMetrics(measureCtx, slot.text, slotFontSizePx)
+        measured.push({
+          slot,
+          width: Math.ceil(metrics.width),
+          height: Math.ceil(metrics.ascent + metrics.descent),
+          fontSizePx: slotFontSizePx,
+          ascent: metrics.ascent,
+          descent: metrics.descent,
+        })
+      }
     }
   }
 
@@ -575,10 +703,7 @@ export async function measureAndRenderLine(
   const canvasHeight = Math.max(1, Math.ceil(Math.max(textSpan, maxImageHeight)) + padY * 2)
 
   const outCanvas = canvasFactory(canvasWidth, canvasHeight)
-  const ctx = outCanvas.getContext('2d')
-  if (!ctx) {
-    throw new Error('measureAndRenderLine: failed to acquire output 2D context')
-  }
+  const { ctx } = acquire2DContext(outCanvas, colorSpace)
 
   const baselineY = (canvasHeight - textSpan) / 2 + maxTextAscent
   let cursorX = padX
@@ -608,12 +733,31 @@ export async function measureAndRenderLine(
       ctx.drawImage(item.image, cursorX, imgY, item.width, item.height)
       ctx.restore()
     } else if (item.slot.type === 'text') {
+      const hasCjkOverride = Boolean(
+        (item.slot.font.cjkFontFamily || config.defaultCjkFont || '').trim(),
+      )
       ctx.save()
-      ctx.font = buildCanvasFont(item.slot.font, item.fontSizePx, config.defaultFont)
       ctx.fillStyle = resolveAutoContrastColor(item.slot.font.color, config.backgroundMode, isDarkBg)
       ctx.textBaseline = 'alphabetic'
       ctx.textAlign = 'left'
-      ctx.fillText(item.slot.text, cursorX, baselineY)
+      if (hasCjkOverride) {
+        const runs = splitTextByScript(item.slot.text)
+        let runX = cursorX
+        for (const run of runs) {
+          ctx.font = buildScriptCanvasFont(
+            item.slot.font,
+            item.fontSizePx,
+            run.script,
+            config.defaultFont,
+            config.defaultCjkFont,
+          )
+          ctx.fillText(run.text, runX, baselineY)
+          runX += Math.max(0, ctx.measureText(run.text).width || 0)
+        }
+      } else {
+        ctx.font = buildCanvasFont(item.slot.font, item.fontSizePx, config.defaultFont)
+        ctx.fillText(item.slot.text, cursorX, baselineY)
+      }
       ctx.restore()
     }
 

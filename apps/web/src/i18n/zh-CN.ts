@@ -27,6 +27,9 @@ export const zhCN: Record<TranslationKey, string> = {
   'filmstrip.exifDetected': '已读取 EXIF 参数',
   'filmstrip.exifMissing': '未检测到 EXIF，可在右侧 EXIF 页签手动补充',
   'filmstrip.empty': '暂无照片，请点击导入或加载内置样片。',
+  'filmstrip.customStyleShort': '独立',
+  'filmstrip.customStyleBadge': '当前照片使用独立画框样式',
+  'filmstrip.wideGamutBadge': '广色域照片 (Display P3)',
 
   // Viewport & Dropzone
   'viewport.before': '原图',
@@ -34,11 +37,11 @@ export const zhCN: Record<TranslationKey, string> = {
   'viewport.rendering': '正在合成…',
   'viewport.clamped': '安全缩放',
   'viewport.emptyTitle': '暗房工作台已就绪',
-  'viewport.emptyDesc': '将 JPEG、PNG 或 WebP 照片拖入此处。100% 浏览器本地处理，零服务器上传。',
+  'viewport.emptyDesc': '将 JPEG、PNG、WebP 照片或 ZIP 压缩包拖入此处。100% 浏览器本地处理，零服务器上传。',
   'viewport.emptyImport': '选择照片',
   'viewport.emptySamples': '加载内置样片',
   'viewport.dropTitle': '松开鼠标以导入照片',
-  'viewport.dropDesc': '支持 JPEG、PNG 与 WebP，EXIF 信息将在本地解析。',
+  'viewport.dropDesc': '支持 JPEG、PNG、WebP 与 ZIP 压缩包，EXIF 信息将在本地解析。',
   'viewport.renderError': '预览合成失败：{error}',
 
   // Presets & Inspector Tabs
@@ -51,6 +54,16 @@ export const zhCN: Record<TranslationKey, string> = {
   'tabs.frame': '画框',
   'tabs.templates': '模板',
   'tabs.exif': 'EXIF',
+
+  // Style Scope Strip
+  'styleScope.global': '全局样式',
+  'styleScope.custom': '本图独立样式',
+  'styleScope.customizePhoto': '设为本图独立样式',
+  'styleScope.syncToAll': '同步到全部',
+  'styleScope.useGlobal': '恢复全局',
+
+  // Slider Controls
+  'slider.resetHint': '双击恢复默认值',
 
   // Frame Panel
   'frame.sectionLayout': '排版与背景',
@@ -92,6 +105,14 @@ export const zhCN: Record<TranslationKey, string> = {
   // Templates Panel
   'templates.heading': '文字与排版模板',
   'templates.defaultFont': '全局字体',
+  'templates.defaultLatinFont': '默认西文字体',
+  'templates.defaultCjkFont': '默认中文字体',
+  'templates.cjkFontAuto': '自动 / 跟随西文',
+  'templates.cjkFontSans': '苹方 / 思源黑体（无衬线）',
+  'templates.cjkFontSerif': '宋体 / 思源宋体（衬线）',
+  'templates.cjkFontKai': '楷体 / 霞鹜文楷（手写楷书）',
+  'templates.lineCjkFont': '中文字体',
+  'templates.inheritCjkFont': '跟随全局中文字体',
   'templates.fontSans': 'IBM Plex Sans（工业无衬线）',
   'templates.fontMono': 'IBM Plex Mono（等宽参数体）',
   'templates.fontSerif': '人文衬线体（Serif）',
@@ -191,6 +212,13 @@ export const zhCN: Record<TranslationKey, string> = {
   'export.format': '格式',
   'export.quality': '画质',
   'export.lossless': '无损',
+  'export.preserveExif': '保留 EXIF',
+  'export.stripGps': '清除 GPS',
+  'export.preserveIcc': '保留 ICC',
+  'export.colorSpace': '色彩空间',
+  'export.colorSpaceAuto': '自动',
+  'export.colorSpaceSrgb': 'sRGB',
+  'export.colorSpaceP3': 'P3',
   'export.ctaSingle': '导出成片',
   'export.ctaExporting': '正在导出…',
   'export.ctaBatch': '批量导出 ({count})',
@@ -214,9 +242,13 @@ export const zhCN: Record<TranslationKey, string> = {
   'toast.samplesLoaded': '已加载 {count} 张内置样片。',
   'toast.samplesFailed': '内置样片加载失败：{error}',
   'toast.photosImported': '已导入 {count} 张照片。',
-  'toast.importUnsupported': '未检测到受支持的图片文件（JPEG / PNG / WebP）。',
+  'toast.zipImported': '已从压缩包与文件导入 {count} 张照片。',
+  'toast.zipEmpty': 'ZIP 压缩包内未发现受支持的图片文件（JPEG / PNG / WebP）。',
+  'toast.importUnsupported': '未检测到受支持的图片或 ZIP 压缩包（JPEG / PNG / WebP / ZIP）。',
   'toast.presetApplied': '已应用预设：{name}',
   'toast.configReset': '已恢复经典毛玻璃默认参数。',
+  'toast.styleSyncedAll': '已将当前样式同步为全部照片的全局样式。',
+  'toast.styleCleared': '已清除独立样式，恢复跟随全局样式。',
   'toast.exifCopied': 'EXIF 参数已复制到剪贴板。',
   'toast.exifCopyFailed': '无法访问剪贴板。',
   'toast.exifReset': '已清除当前照片的 EXIF 手动覆写。',

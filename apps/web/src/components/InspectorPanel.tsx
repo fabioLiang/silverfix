@@ -1,6 +1,6 @@
 import { BUILTIN_PRESETS, type WatermarkPreset } from '@silverfix/core'
 import { t } from '../i18n'
-import { studioStore, useStudioStore } from '../store/useStudioStore'
+import { selectActivePresetId, studioStore, useStudioStore } from '../store/useStudioStore'
 import type { InspectorTab } from '../types/studio'
 import { ExifEditorPanel } from './ExifEditorPanel'
 import { ExportBar } from './ExportBar'
@@ -22,7 +22,7 @@ function renderPresetSwatchStyle(preset: WatermarkPreset) {
 
 export function PresetSelectorGrid() {
   const locale = useStudioStore((s) => s.locale)
-  const activePresetId = useStudioStore((s) => s.activePresetId)
+  const activePresetId = useStudioStore(selectActivePresetId)
   const userPresets = useStudioStore((s) => s.userPresets)
 
   const allPresets = [...BUILTIN_PRESETS, ...userPresets]
@@ -96,6 +96,72 @@ export function PresetSelectorGrid() {
   )
 }
 
+export function StyleScopeBar({ includeTestIds = true }: { includeTestIds?: boolean }) {
+  const locale = useStudioStore((s) => s.locale)
+  const photos = useStudioStore((s) => s.photos)
+  const selectedPhotoId = useStudioStore((s) => s.selectedPhotoId)
+
+  const selectedPhoto = photos.find((p) => p.id === selectedPhotoId) ?? null
+  if (!selectedPhoto) {
+    return null
+  }
+
+  const hasOverride = Boolean(selectedPhoto.configOverride)
+
+  return (
+    <div className="sf-style-scope-bar">
+      <span
+        className="sf-style-scope-badge"
+        data-custom={hasOverride ? 'true' : 'false'}
+        data-testid={includeTestIds ? 'photo-style-scope' : undefined}
+      >
+        <span className="sf-style-scope-dot" aria-hidden="true" />
+        <span>
+          {hasOverride ? t(locale, 'styleScope.custom') : t(locale, 'styleScope.global')}
+        </span>
+      </span>
+
+      <div className="sf-style-scope-actions">
+        {hasOverride ? (
+          <>
+            <button
+              type="button"
+              className="sf-link-btn"
+              data-testid={includeTestIds ? 'sync-style-all-btn' : undefined}
+              onClick={() => {
+                studioStore.syncActiveStyleToAll()
+                studioStore.pushToast('success', t(locale, 'toast.styleSyncedAll'))
+              }}
+            >
+              {t(locale, 'styleScope.syncToAll')}
+            </button>
+            <button
+              type="button"
+              className="sf-link-btn"
+              data-testid={includeTestIds ? 'clear-photo-override-btn' : undefined}
+              onClick={() => {
+                studioStore.clearPhotoStyleOverride(selectedPhoto.id)
+                studioStore.pushToast('info', t(locale, 'toast.styleCleared'))
+              }}
+            >
+              {t(locale, 'styleScope.useGlobal')}
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="sf-link-btn"
+            data-testid={includeTestIds ? 'enable-photo-override-btn' : undefined}
+            onClick={() => studioStore.enablePhotoStyleOverride(selectedPhoto.id)}
+          >
+            {t(locale, 'styleScope.customizePhoto')}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function InspectorPanel() {
   const locale = useStudioStore((s) => s.locale)
   const inspectorTab = useStudioStore((s) => s.inspectorTab)
@@ -109,6 +175,8 @@ export function InspectorPanel() {
   return (
     <aside className="sf-inspector" aria-label="Studio Inspector">
       <PresetSelectorGrid />
+
+      <StyleScopeBar />
 
       <Tabs
         tabs={tabs}

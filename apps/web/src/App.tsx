@@ -7,12 +7,13 @@ import { FontManagerModal } from './components/FontManagerModal'
 import { FramePanel } from './components/FramePanel'
 import { HeaderBar } from './components/HeaderBar'
 import { CloseIcon, UploadIcon } from './components/Icons'
-import { InspectorPanel, PresetSelectorGrid } from './components/InspectorPanel'
+import { InspectorPanel, PresetSelectorGrid, StyleScopeBar } from './components/InspectorPanel'
 import { LiveCanvasViewport } from './components/LiveCanvasViewport'
 import { PresetManagerModal } from './components/PresetManagerModal'
 import { TemplateEditorPanel } from './components/TemplateEditorPanel'
 import { ToastContainer } from './components/ToastContainer'
 import { t } from './i18n'
+import { extractImageFilesFromZip, isZipFile } from './services/import/zip-reader'
 import { createPhotoItemFromFile, loadBuiltinSamples } from './services/samples'
 import { listLogos, listPresets, loadAndRegisterAllFonts } from './services/storage/asset-db'
 import { studioStore, useStudioStore } from './store/useStudioStore'
@@ -54,17 +55,45 @@ export default function App() {
 
   const handleImportFiles = useCallback(
     async (fileList: FileList | File[]) => {
-      const files = Array.from(fileList).filter(isSupportedImageFile)
-      if (files.length === 0) {
-        studioStore.pushToast('error', t(locale, 'toast.importUnsupported'))
+      const rawFiles = Array.from(fileList)
+      const candidates: Array<{ file: File; fromZip: boolean }> = []
+      let zipCount = 0
+
+      for (const file of rawFiles) {
+        if (isZipFile(file)) {
+          zipCount++
+          try {
+            const extracted = await extractImageFilesFromZip(file)
+            for (const entryFile of extracted) {
+              if (isSupportedImageFile(entryFile)) {
+                candidates.push({ file: entryFile, fromZip: true })
+              }
+            }
+          } catch {
+            // Skip unreadable or invalid ZIP archive
+          }
+        } else if (isSupportedImageFile(file)) {
+          candidates.push({ file, fromZip: false })
+        }
+      }
+
+      if (candidates.length === 0) {
+        studioStore.pushToast(
+          'error',
+          zipCount > 0 ? t(locale, 'toast.zipEmpty') : t(locale, 'toast.importUnsupported'),
+        )
         return
       }
 
       const imported: PhotoItem[] = []
-      for (const file of files) {
+      let zipImportedCount = 0
+      for (const entry of candidates) {
         try {
-          const item = await createPhotoItemFromFile(file, file.name, false)
+          const item = await createPhotoItemFromFile(entry.file, entry.file.name, false)
           imported.push(item)
+          if (entry.fromZip) {
+            zipImportedCount++
+          }
         } catch {
           // Skip unreadable image file
         }
@@ -74,10 +103,15 @@ export default function App() {
         studioStore.addPhotos(imported, true)
         studioStore.pushToast(
           'success',
-          t(locale, 'toast.photosImported', { count: imported.length }),
+          t(locale, zipImportedCount > 0 ? 'toast.zipImported' : 'toast.photosImported', {
+            count: imported.length,
+          }),
         )
       } else {
-        studioStore.pushToast('error', t(locale, 'toast.importUnsupported'))
+        studioStore.pushToast(
+          'error',
+          zipCount > 0 ? t(locale, 'toast.zipEmpty') : t(locale, 'toast.importUnsupported'),
+        )
       }
     },
     [locale],
@@ -359,7 +393,12 @@ export default function App() {
               </button>
             </div>
             <div className="sf-inspector-body">
-              {mobileSheet === 'presets' && <PresetSelectorGrid />}
+              {mobileSheet === 'presets' && (
+                <>
+                  <PresetSelectorGrid />
+                  <StyleScopeBar includeTestIds={false} />
+                </>
+              )}
               {mobileSheet === 'frame' && <FramePanel />}
               {mobileSheet === 'templates' && <TemplateEditorPanel />}
               {mobileSheet === 'exif' && <ExifEditorPanel />}

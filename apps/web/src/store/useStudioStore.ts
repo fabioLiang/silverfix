@@ -2,8 +2,10 @@ import { useCallback, useRef, useSyncExternalStore } from 'react'
 import { createDefaultFrameConfig, type WatermarkPreset } from '@silverfix/core'
 import type {
   BatchProgress,
+  ColorSpaceMode,
   ExifData,
   ExportFormat,
+  ExportPipelineOptions,
   FrameConfig,
   InspectorTab,
   Locale,
@@ -19,9 +21,29 @@ const STORAGE_CONFIG_KEY = 'silverfix.config.v1'
 const STORAGE_PRESET_KEY = 'silverfix.activePresetId.v1'
 const STORAGE_THEME_KEY = 'silverfix.theme.v1'
 const STORAGE_LOCALE_KEY = 'silverfix.locale.v1'
+const STORAGE_EXPORT_OPTIONS_KEY = 'silverfix.exportOptions.v2'
 const MAX_HISTORY_STEPS = 30
 
+const DEFAULT_EXPORT_OPTIONS: ExportPipelineOptions = {
+  preserveExif: true,
+  stripGps: true,
+  preserveIccProfile: true,
+  colorSpace: 'auto',
+}
+
 export type StudioModal = 'none' | 'fonts' | 'presets'
+
+export interface PhotoStyleOverrideSnapshot {
+  photoId: string
+  configOverride: FrameConfig | null
+  overridePresetId: string | null
+}
+
+export interface StyleHistoryEntry {
+  config: FrameConfig
+  activePresetId: string | null
+  photoOverrides: PhotoStyleOverrideSnapshot[]
+}
 
 export interface StudioState {
   config: FrameConfig
@@ -29,6 +51,7 @@ export interface StudioState {
   locale: Locale
   exportFormat: ExportFormat
   exportQuality: number
+  exportOptions: ExportPipelineOptions
   zoom: 'fit' | number
   compareMode: boolean
   compareSplit: number
@@ -43,8 +66,8 @@ export interface StudioState {
   customLogos: StoredLogoRecord[]
   batchProgress: BatchProgress | null
   toasts: ToastMessage[]
-  past: FrameConfig[]
-  future: FrameConfig[]
+  past: StyleHistoryEntry[]
+  future: StyleHistoryEntry[]
 }
 
 function cloneConfig(config: FrameConfig): FrameConfig {
@@ -60,9 +83,16 @@ function mergeWithDefaultConfig(raw: unknown): FrameConfig {
     return base
   }
   const obj = raw as Partial<FrameConfig>
+  const defaultCjkFont =
+    typeof obj.defaultCjkFont === 'string'
+      ? obj.defaultCjkFont.trim()
+        ? obj.defaultCjkFont
+        : undefined
+      : base.defaultCjkFont
   return {
     ...base,
     ...obj,
+    defaultCjkFont,
     aspectRatio: {
       ...base.aspectRatio,
       ...(obj.aspectRatio && typeof obj.aspectRatio === 'object' ? obj.aspectRatio : {}),
@@ -185,10 +215,110 @@ function revokePhotoUrls(photo: PhotoItem): void {
   }
 }
 
+function isValidColorSpace(val: unknown): val is ColorSpaceMode {
+  return val === 'auto' || val === 'srgb' || val === 'display-p3'
+}
+
+function loadStoredExportOptions(): ExportPipelineOptions {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { ...DEFAULT_EXPORT_OPTIONS }
+  }
+  try {
+    const raw = window.localStorage.getItem(STORAGE_EXPORT_OPTIONS_KEY)
+    if (!raw) {
+      return { ...DEFAULT_EXPORT_OPTIONS }
+    }
+    const parsed = JSON.parse(raw) as Partial<ExportPipelineOptions> | null
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ...DEFAULT_EXPORT_OPTIONS }
+    }
+    return {
+      preserveExif:
+        typeof parsed.preserveExif === 'boolean'
+          ? parsed.preserveExif
+          : DEFAULT_EXPORT_OPTIONS.preserveExif,
+      stripGps:
+        typeof parsed.stripGps === 'boolean'
+          ? parsed.stripGps
+          : DEFAULT_EXPORT_OPTIONS.stripGps,
+      preserveIccProfile:
+        typeof parsed.preserveIccProfile === 'boolean'
+          ? parsed.preserveIccProfile
+          : DEFAULT_EXPORT_OPTIONS.preserveIccProfile,
+      colorSpace: isValidColorSpace(parsed.colorSpace)
+        ? parsed.colorSpace
+        : DEFAULT_EXPORT_OPTIONS.colorSpace,
+    }
+  } catch {
+    return { ...DEFAULT_EXPORT_OPTIONS }
+  }
+}
+
+function persistExportOptions(options: ExportPipelineOptions): void {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return
+  }
+  try {
+    window.localStorage.setItem(STORAGE_EXPORT_OPTIONS_KEY, JSON.stringify(options))
+  } catch {
+    // Ignore storage error
+  }
+}
+
+function captureHistoryEntry(s: StudioState): StyleHistoryEntry {
+  return {
+    config: cloneConfig(s.config),
+    activePresetId: s.activePresetId,
+    photoOverrides: s.photos.map((photo) => ({
+      photoId: photo.id,
+      configOverride: photo.configOverride ? cloneConfig(photo.configOverride) : null,
+      overridePresetId: photo.overridePresetId ?? null,
+    })),
+  }
+}
+
+function restorePhotoOverrides(
+  photos: PhotoItem[],
+  snapshots: PhotoStyleOverrideSnapshot[],
+): PhotoItem[] {
+  const byId = new Map<string, PhotoStyleOverrideSnapshot>()
+  for (const snap of snapshots) {
+    byId.set(snap.photoId, snap)
+  }
+  return photos.map((photo) => {
+    const snap = byId.get(photo.id)
+    if (!snap) {
+      return photo
+    }
+    return {
+      ...photo,
+      configOverride: snap.configOverride ? cloneConfig(snap.configOverride) : null,
+      overridePresetId: snap.overridePresetId ?? null,
+    }
+  })
+}
+
+export function selectActiveConfig(s: StudioState): FrameConfig {
+  if (!s.selectedPhotoId) {
+    return s.config
+  }
+  const selected = s.photos.find((p) => p.id === s.selectedPhotoId)
+  return selected?.configOverride ?? s.config
+}
+
+export function selectActivePresetId(s: StudioState): string | null {
+  if (!s.selectedPhotoId) {
+    return s.activePresetId
+  }
+  const selected = s.photos.find((p) => p.id === s.selectedPhotoId)
+  return selected?.configOverride ? (selected.overridePresetId ?? null) : s.activePresetId
+}
+
 const initialConfigResult = loadStoredConfig()
 const initialTheme = loadStoredTheme()
 const initialLocale = loadStoredLocale()
 const initialPresetId = loadStoredPresetId(initialConfigResult.hasSaved)
+const initialExportOptions = loadStoredExportOptions()
 syncDomThemeAndLocale(initialTheme, initialLocale)
 
 let state: StudioState = {
@@ -197,6 +327,7 @@ let state: StudioState = {
   locale: initialLocale,
   exportFormat: 'image/jpeg',
   exportQuality: 92,
+  exportOptions: initialExportOptions,
   zoom: 'fit',
   compareMode: false,
   compareSplit: 50,
@@ -249,7 +380,7 @@ export const studioStore = {
   pushHistorySnapshot(): void {
     setState((prev) => ({
       ...prev,
-      past: [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), cloneConfig(prev.config)],
+      past: [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), captureHistoryEntry(prev)],
       future: [],
     }))
   },
@@ -259,6 +390,29 @@ export const studioStore = {
     recordHistory = true,
   ): void {
     setState((prev) => {
+      const selectedPhoto = prev.selectedPhotoId
+        ? prev.photos.find((p) => p.id === prev.selectedPhotoId) ?? null
+        : null
+      const snapshot = recordHistory ? captureHistoryEntry(prev) : null
+
+      if (selectedPhoto && selectedPhoto.configOverride != null) {
+        const nextRaw =
+          typeof updater === 'function' ? updater(selectedPhoto.configOverride) : updater
+        const nextOverride = cloneConfig(nextRaw)
+        return {
+          ...prev,
+          photos: prev.photos.map((photo) =>
+            photo.id === selectedPhoto.id
+              ? { ...photo, configOverride: nextOverride, overridePresetId: null }
+              : photo,
+          ),
+          past: snapshot
+            ? [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), snapshot]
+            : prev.past,
+          future: recordHistory ? [] : prev.future,
+        }
+      }
+
       const nextRaw = typeof updater === 'function' ? updater(prev.config) : updater
       const nextConfig = cloneConfig(nextRaw)
       persistConfig(nextConfig)
@@ -267,8 +421,8 @@ export const studioStore = {
         ...prev,
         config: nextConfig,
         activePresetId: null,
-        past: recordHistory
-          ? [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), cloneConfig(prev.config)]
+        past: snapshot
+          ? [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), snapshot]
           : prev.past,
         future: recordHistory ? [] : prev.future,
       }
@@ -277,14 +431,32 @@ export const studioStore = {
 
   applyPreset(preset: WatermarkPreset): void {
     setState((prev) => {
+      const selectedPhoto = prev.selectedPhotoId
+        ? prev.photos.find((p) => p.id === prev.selectedPhotoId) ?? null
+        : null
       const nextConfig = cloneConfig(preset.config)
+      const snapshot = captureHistoryEntry(prev)
+
+      if (selectedPhoto && selectedPhoto.configOverride != null) {
+        return {
+          ...prev,
+          photos: prev.photos.map((photo) =>
+            photo.id === selectedPhoto.id
+              ? { ...photo, configOverride: nextConfig, overridePresetId: preset.id }
+              : photo,
+          ),
+          past: [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), snapshot],
+          future: [],
+        }
+      }
+
       persistConfig(nextConfig)
       persistActivePresetId(preset.id)
       return {
         ...prev,
         config: nextConfig,
         activePresetId: preset.id,
-        past: [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), cloneConfig(prev.config)],
+        past: [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), snapshot],
         future: [],
       }
     })
@@ -297,17 +469,20 @@ export const studioStore = {
         return prev
       }
       didUndo = true
-      const previousConfig = prev.past[prev.past.length - 1]
+      const targetEntry = prev.past[prev.past.length - 1]
       const nextPast = prev.past.slice(0, -1)
-      const nextConfig = cloneConfig(previousConfig)
+      const redoSnapshot = captureHistoryEntry(prev)
+      const nextConfig = cloneConfig(targetEntry.config)
+      const nextPresetId = targetEntry.activePresetId
       persistConfig(nextConfig)
-      persistActivePresetId(null)
+      persistActivePresetId(nextPresetId)
       return {
         ...prev,
         config: nextConfig,
-        activePresetId: null,
+        activePresetId: nextPresetId,
+        photos: restorePhotoOverrides(prev.photos, targetEntry.photoOverrides),
         past: nextPast,
-        future: [cloneConfig(prev.config), ...prev.future.slice(0, MAX_HISTORY_STEPS - 1)],
+        future: [redoSnapshot, ...prev.future.slice(0, MAX_HISTORY_STEPS - 1)],
       }
     })
     return didUndo
@@ -320,16 +495,19 @@ export const studioStore = {
         return prev
       }
       didRedo = true
-      const nextTarget = prev.future[0]
+      const targetEntry = prev.future[0]
       const nextFuture = prev.future.slice(1)
-      const nextConfig = cloneConfig(nextTarget)
+      const undoSnapshot = captureHistoryEntry(prev)
+      const nextConfig = cloneConfig(targetEntry.config)
+      const nextPresetId = targetEntry.activePresetId
       persistConfig(nextConfig)
-      persistActivePresetId(null)
+      persistActivePresetId(nextPresetId)
       return {
         ...prev,
         config: nextConfig,
-        activePresetId: null,
-        past: [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), cloneConfig(prev.config)],
+        activePresetId: nextPresetId,
+        photos: restorePhotoOverrides(prev.photos, targetEntry.photoOverrides),
+        past: [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), undoSnapshot],
         future: nextFuture,
       }
     })
@@ -338,14 +516,99 @@ export const studioStore = {
 
   resetConfig(): void {
     setState((prev) => {
+      const selectedPhoto = prev.selectedPhotoId
+        ? prev.photos.find((p) => p.id === prev.selectedPhotoId) ?? null
+        : null
       const nextConfig = createDefaultFrameConfig()
+      const snapshot = captureHistoryEntry(prev)
+
+      if (selectedPhoto && selectedPhoto.configOverride != null) {
+        return {
+          ...prev,
+          photos: prev.photos.map((photo) =>
+            photo.id === selectedPhoto.id
+              ? { ...photo, configOverride: nextConfig, overridePresetId: 'classic-blur' }
+              : photo,
+          ),
+          past: [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), snapshot],
+          future: [],
+        }
+      }
+
       persistConfig(nextConfig)
       persistActivePresetId('classic-blur')
       return {
         ...prev,
         config: nextConfig,
         activePresetId: 'classic-blur',
-        past: [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), cloneConfig(prev.config)],
+        past: [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), snapshot],
+        future: [],
+      }
+    })
+  },
+
+  enablePhotoStyleOverride(photoId: string): void {
+    setState((prev) => {
+      const target = prev.photos.find((p) => p.id === photoId)
+      if (!target || target.configOverride != null) {
+        return prev
+      }
+      return {
+        ...prev,
+        photos: prev.photos.map((photo) =>
+          photo.id === photoId
+            ? {
+                ...photo,
+                configOverride: cloneConfig(prev.config),
+                overridePresetId: prev.activePresetId,
+              }
+            : photo,
+        ),
+      }
+    })
+  },
+
+  clearPhotoStyleOverride(photoId: string): void {
+    setState((prev) => {
+      const target = prev.photos.find((p) => p.id === photoId)
+      if (!target || (target.configOverride == null && target.overridePresetId == null)) {
+        return prev
+      }
+      const snapshot = captureHistoryEntry(prev)
+      return {
+        ...prev,
+        photos: prev.photos.map((photo) =>
+          photo.id === photoId
+            ? {
+                ...photo,
+                configOverride: null,
+                overridePresetId: null,
+              }
+            : photo,
+        ),
+        past: [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), snapshot],
+        future: [],
+      }
+    })
+  },
+
+  syncActiveStyleToAll(): void {
+    setState((prev) => {
+      const promotedConfig = cloneConfig(selectActiveConfig(prev))
+      const promotedPresetId = selectActivePresetId(prev)
+      const snapshot = captureHistoryEntry(prev)
+      persistConfig(promotedConfig)
+      persistActivePresetId(promotedPresetId)
+      return {
+        ...prev,
+        config: promotedConfig,
+        activePresetId: promotedPresetId,
+        photos: prev.photos.map((photo) =>
+          photo.configOverride != null || photo.overridePresetId != null
+            ? { ...photo, configOverride: null, overridePresetId: null }
+            : photo,
+        ),
+        past: [...prev.past.slice(-(MAX_HISTORY_STEPS - 1)), snapshot],
         future: [],
       }
     })
@@ -514,6 +777,28 @@ export const studioStore = {
   setExportQuality(quality: number): void {
     const clamped = Math.max(10, Math.min(100, Math.round(quality)))
     setState((prev) => (prev.exportQuality === clamped ? prev : { ...prev, exportQuality: clamped }))
+  },
+
+  setExportOptions(patch: Partial<ExportPipelineOptions>): void {
+    setState((prev) => {
+      const next: ExportPipelineOptions = {
+        ...prev.exportOptions,
+        ...patch,
+      }
+      if (
+        next.preserveExif === prev.exportOptions.preserveExif &&
+        next.stripGps === prev.exportOptions.stripGps &&
+        next.preserveIccProfile === prev.exportOptions.preserveIccProfile &&
+        next.colorSpace === prev.exportOptions.colorSpace
+      ) {
+        return prev
+      }
+      persistExportOptions(next)
+      return {
+        ...prev,
+        exportOptions: next,
+      }
+    })
   },
 
   setZoom(zoom: 'fit' | number): void {

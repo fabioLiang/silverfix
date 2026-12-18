@@ -4,6 +4,7 @@ interface SwitchProps {
   onCheckedChange: (checked: boolean) => void
   disabled?: boolean
   ariaLabel?: string
+  'data-testid'?: string
 }
 
 export function Switch({
@@ -12,6 +13,7 @@ export function Switch({
   onCheckedChange,
   disabled = false,
   ariaLabel,
+  'data-testid': dataTestId,
 }: SwitchProps) {
   return (
     <button
@@ -21,6 +23,7 @@ export function Switch({
       aria-checked={checked}
       aria-label={ariaLabel}
       disabled={disabled}
+      data-testid={dataTestId}
       className="sf-switch"
       onClick={() => onCheckedChange(!checked)}
     >

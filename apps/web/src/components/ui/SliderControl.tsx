@@ -8,6 +8,8 @@ interface SliderControlProps {
   max: number
   step?: number
   unit?: string
+  defaultValue?: number
+  resetTitle?: string
   disabled?: boolean
   formatValue?: (val: number) => string
   onInteractionStart?: () => void
@@ -22,6 +24,8 @@ export function SliderControl({
   max,
   step = 1,
   unit = '',
+  defaultValue,
+  resetTitle,
   disabled = false,
   formatValue,
   onInteractionStart,
@@ -30,6 +34,15 @@ export function SliderControl({
   const safeSpan = Math.max(0.0001, max - min)
   const pct = Math.max(0, Math.min(100, ((value - min) / safeSpan) * 100))
   const displayValue = formatValue ? formatValue(value) : `${value}${unit}`
+  const canReset = defaultValue !== undefined && !disabled
+
+  const handleReset = () => {
+    if (!canReset || defaultValue === undefined) {
+      return
+    }
+    onInteractionStart?.()
+    onChange(defaultValue)
+  }
 
   const style = {
     '--sf-slider-pct': `${pct.toFixed(2)}%`,
@@ -41,7 +54,15 @@ export function SliderControl({
         <label htmlFor={id} className="sf-label">
           {label}
         </label>
-        <span className="sf-slider-value sf-mono-num">{displayValue}</span>
+        <span
+          className="sf-slider-value sf-mono-num"
+          data-resettable={defaultValue !== undefined ? 'true' : undefined}
+          data-disabled={disabled ? 'true' : undefined}
+          title={defaultValue !== undefined ? resetTitle : undefined}
+          onDoubleClick={canReset ? handleReset : undefined}
+        >
+          {displayValue}
+        </span>
       </div>
       <input
         id={id}
@@ -53,7 +74,9 @@ export function SliderControl({
         value={value}
         disabled={disabled}
         style={style}
+        title={canReset ? resetTitle : undefined}
         onPointerDown={onInteractionStart}
+        onDoubleClick={canReset ? handleReset : undefined}
         onKeyDown={(e) => {
           if (
             e.key === 'ArrowLeft' ||

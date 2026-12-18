@@ -6,6 +6,7 @@ import ibmPlexSans400Url from '../assets/fonts/ibm-plex-sans-latin-400-normal.wo
 import ibmPlexSans500Url from '../assets/fonts/ibm-plex-sans-latin-500-normal.woff2?url'
 import ibmPlexSans600Url from '../assets/fonts/ibm-plex-sans-latin-600-normal.woff2?url'
 import type {
+  ColorSpaceMode,
   ExifData,
   ExportFormat,
   FrameConfig,
@@ -16,6 +17,7 @@ export interface WorkerRenderOptions {
   format: ExportFormat
   quality: number
   maxPreviewEdge?: number
+  colorSpace?: ColorSpaceMode
   customFonts?: WorkerCustomFontPayload[]
 }
 
@@ -231,6 +233,7 @@ async function handleRenderRequest(request: WorkerRenderRequest): Promise<void> 
       format: options.format,
       quality: options.quality,
       maxPreviewEdge: options.maxPreviewEdge,
+      colorSpace: options.colorSpace,
       assetBaseUrl,
       canvasFactory: (w, h) =>
         new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h))),

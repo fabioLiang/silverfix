@@ -89,7 +89,7 @@ export function FilmstripSidebar({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp,.zip,application/zip"
           multiple
           className="sf-sr-only"
           onChange={handleFileChange}
@@ -152,6 +152,29 @@ export function FilmstripSidebar({
                         : t(locale, 'filmstrip.exifMissing')
                     }
                   />
+
+                  {(Boolean(photo.configOverride) || Boolean(photo.isWideGamut)) && (
+                    <span className="sf-filmstrip-badges">
+                      {Boolean(photo.configOverride) && (
+                        <span
+                          className="sf-filmstrip-badge sf-filmstrip-badge-override"
+                          data-has-override="true"
+                          title={t(locale, 'filmstrip.customStyleBadge')}
+                        >
+                          {t(locale, 'filmstrip.customStyleShort')}
+                        </span>
+                      )}
+                      {Boolean(photo.isWideGamut) && (
+                        <span
+                          className="sf-filmstrip-badge sf-filmstrip-badge-p3"
+                          data-wide-gamut="true"
+                          title={t(locale, 'filmstrip.wideGamutBadge')}
+                        >
+                          P3
+                        </span>
+                      )}
+                    </span>
+                  )}
 
                   <button
                     type="button"

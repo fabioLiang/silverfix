@@ -1,7 +1,10 @@
 export {
   type TextSlot,
+  type TextScriptSegment,
   getDrawableSize,
   buildCanvasFont,
+  splitTextByScript,
+  buildScriptCanvasFont,
   resolveAutoContrastColor,
   resolveTemplateSlots,
   measureAndRenderLine,
@@ -11,6 +14,12 @@ export {
   type SplitBarRenderParams,
   renderSplitBar,
 } from './split-bar-renderer'
+
+export {
+  detectDisplayP3Support,
+  resolveCanvasColorSpace,
+  acquire2DContext,
+} from './color-space'
 
 export {
   createDefaultCanvasFactory,

@@ -1,6 +1,7 @@
 import type {
   BatchProgress,
   ExportFormat,
+  ExportPipelineOptions,
   FrameConfig,
   PhotoItem,
   WorkerCustomFontPayload,
@@ -83,6 +84,7 @@ export async function exportBatchAsZip(
   customFonts: WorkerCustomFontPayload[] | undefined,
   onProgress: (progress: BatchProgress) => void,
   signal: AbortSignal,
+  exportOpts?: Partial<ExportPipelineOptions>,
 ): Promise<{ exported: number; cancelled: boolean }> {
   const total = photos.length
 
@@ -147,6 +149,10 @@ export async function exportBatchAsZip(
         format,
         quality,
         customFonts,
+        colorSpace: exportOpts?.colorSpace,
+        preserveExif: exportOpts?.preserveExif,
+        stripGps: exportOpts?.stripGps,
+        preserveIccProfile: exportOpts?.preserveIccProfile,
       })
 
       if (signal.aborted) {
@@ -232,6 +238,7 @@ export async function exportBatchToDirectory(
   customFonts: WorkerCustomFontPayload[] | undefined,
   onProgress: (progress: BatchProgress) => void,
   signal: AbortSignal,
+  exportOpts?: Partial<ExportPipelineOptions>,
 ): Promise<{ exported: number; cancelled: boolean }> {
   const total = photos.length
 
@@ -330,6 +337,10 @@ export async function exportBatchToDirectory(
         format,
         quality,
         customFonts,
+        colorSpace: exportOpts?.colorSpace,
+        preserveExif: exportOpts?.preserveExif,
+        stripGps: exportOpts?.stripGps,
+        preserveIccProfile: exportOpts?.preserveIccProfile,
       })
 
       if (signal.aborted) {
