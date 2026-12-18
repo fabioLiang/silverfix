@@ -14,3 +14,10 @@ export {
 } from './normalizer'
 
 export { parseExifFromBuffer } from './parser'
+
+export {
+  extractJpegMetadata,
+  sanitizeTiffExif,
+  injectMetadataIntoBytes,
+  injectMetadataIntoBlob,
+} from './metadata-injector'

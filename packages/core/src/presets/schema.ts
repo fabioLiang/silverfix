@@ -1,4 +1,4 @@
-import type { WatermarkPreset } from '../types'
+import type { SchemaVersion, WatermarkPreset } from '../types'
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -13,18 +13,22 @@ function isFiniteInRange(value: unknown, min: number, max: number): value is num
 }
 
 /**
- * Serializes a WatermarkPreset to formatted JSON ensuring schemaVersion === 1.
+ * Serializes a WatermarkPreset to formatted JSON, emitting schemaVersion 2 when v2 or CJK font stacks are used.
  */
 export function serializePreset(preset: WatermarkPreset): string {
+  const hasCjkFont =
+    isNonEmptyString(preset.config.defaultCjkFont) ||
+    preset.config.templates.some((line) => isNonEmptyString(line.font.cjkFontFamily))
+  const schemaVersion: SchemaVersion = preset.schemaVersion === 2 || hasCjkFont ? 2 : 1
   const normalized: WatermarkPreset = {
     ...preset,
-    schemaVersion: 1,
+    schemaVersion,
   }
   return JSON.stringify(normalized, null, 2)
 }
 
 /**
- * Validates raw JSON string against the SilverFix WatermarkPreset v1 schema.
+ * Validates raw JSON string against the SilverFix WatermarkPreset v1/v2 schema.
  */
 export function validatePresetJson(
   raw: string,
@@ -47,8 +51,8 @@ export function validatePresetJson(
     return { ok: false, error: 'Preset root must be a JSON object.' }
   }
 
-  if (parsed.schemaVersion !== 1) {
-    return { ok: false, error: 'Unsupported or missing schemaVersion (expected 1).' }
+  if (parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2) {
+    return { ok: false, error: 'Unsupported or missing schemaVersion (expected 1 or 2).' }
   }
 
   if (!isNonEmptyString(parsed.id)) {
@@ -118,6 +122,9 @@ export function validatePresetJson(
   if (typeof cfg.defaultFont !== 'string') {
     return { ok: false, error: 'config.defaultFont must be a string.' }
   }
+  if (cfg.defaultCjkFont !== undefined && typeof cfg.defaultCjkFont !== 'string') {
+    return { ok: false, error: 'config.defaultCjkFont must be a string when provided.' }
+  }
 
   if (
     !isPlainObject(cfg.aspectRatio) ||
@@ -154,6 +161,7 @@ export function validatePresetJson(
     const font = line.font
     if (
       typeof font.fontFamily !== 'string' ||
+      (font.cjkFontFamily !== undefined && typeof font.cjkFontFamily !== 'string') ||
       !isFiniteInRange(font.sizePercent, 0.1, 50) ||
       typeof font.bold !== 'boolean' ||
       typeof font.italic !== 'boolean' ||

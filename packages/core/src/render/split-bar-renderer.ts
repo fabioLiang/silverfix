@@ -11,8 +11,10 @@ import type {
 import {
   type TextSlot,
   buildCanvasFont,
+  buildScriptCanvasFont,
   getDrawableSize,
   resolveTemplateSlots,
+  splitTextByScript,
 } from './text-renderer'
 
 export interface SplitBarRenderParams {
@@ -62,6 +64,7 @@ function measurePreparedWidth(
   block: PreparedSlotBlock,
   fontSizePx: number,
   defaultFont: string,
+  defaultCjkFont?: string,
 ): number {
   if (block.slots.length === 0) {
     return 0
@@ -90,8 +93,22 @@ function measurePreparedWidth(
       if (drawnCount > 0 && block.slots[i - 1]?.type === 'image') {
         width += slotGap
       }
-      ctx.font = buildCanvasFont(slot.font, fontSizePx, defaultFont)
-      width += Math.max(0, ctx.measureText(slot.text).width || 0)
+      const hasCjkOverride = Boolean((slot.font.cjkFontFamily || defaultCjkFont || '').trim())
+      if (hasCjkOverride) {
+        for (const run of splitTextByScript(slot.text)) {
+          ctx.font = buildScriptCanvasFont(
+            slot.font,
+            fontSizePx,
+            run.script,
+            defaultFont,
+            defaultCjkFont,
+          )
+          width += Math.max(0, ctx.measureText(run.text).width || 0)
+        }
+      } else {
+        ctx.font = buildCanvasFont(slot.font, fontSizePx, defaultFont)
+        width += Math.max(0, ctx.measureText(slot.text).width || 0)
+      }
       drawnCount++
     }
   }
@@ -107,6 +124,7 @@ function drawPreparedBlock(
   fontSizePx: number,
   defaultFont: string,
   color: string,
+  defaultCjkFont?: string,
 ): void {
   if (block.slots.length === 0) {
     return
@@ -148,12 +166,27 @@ function drawPreparedBlock(
         cursorX += slotGap
       }
       ctx.save()
-      ctx.font = buildCanvasFont(slot.font, fontSizePx, defaultFont)
       ctx.fillStyle = color
       ctx.textBaseline = 'middle'
       ctx.textAlign = 'left'
-      ctx.fillText(slot.text, cursorX, centerY)
-      cursorX += Math.max(0, ctx.measureText(slot.text).width || 0)
+      const hasCjkOverride = Boolean((slot.font.cjkFontFamily || defaultCjkFont || '').trim())
+      if (hasCjkOverride) {
+        for (const run of splitTextByScript(slot.text)) {
+          ctx.font = buildScriptCanvasFont(
+            slot.font,
+            fontSizePx,
+            run.script,
+            defaultFont,
+            defaultCjkFont,
+          )
+          ctx.fillText(run.text, cursorX, centerY)
+          cursorX += Math.max(0, ctx.measureText(run.text).width || 0)
+        }
+      } else {
+        ctx.font = buildCanvasFont(slot.font, fontSizePx, defaultFont)
+        ctx.fillText(slot.text, cursorX, centerY)
+        cursorX += Math.max(0, ctx.measureText(slot.text).width || 0)
+      }
       ctx.restore()
       drawnCount++
     }
@@ -173,6 +206,7 @@ export async function renderSplitBar({
   loadAsset,
 }: SplitBarRenderParams): Promise<void> {
   const defaultFont = config.defaultFont || 'sans-serif'
+  const defaultCjkFont = config.defaultCjkFont
   const primaryColor = isDarkBg ? '#f4f4f5' : '#18181b'
   const secondaryColor = isDarkBg ? 'rgba(244, 244, 245, 0.68)' : 'rgba(24, 24, 27, 0.68)'
   const dividerColor = isDarkBg ? 'rgba(244, 244, 245, 0.28)' : 'rgba(24, 24, 27, 0.24)'
@@ -275,12 +309,30 @@ export async function renderSplitBar({
   const baseDividerGap = Math.max(8, layout.barHeight * 0.19)
   const dividerThickness = Math.max(1, Math.round(layout.barHeight * 0.015))
 
-  const baseLeftPrimaryW = measurePreparedWidth(ctx, leftPrimary, basePrimaryPx, defaultFont)
-  const baseLeftSecondaryW = measurePreparedWidth(ctx, leftSecondary, baseSecondaryPx, defaultFont)
+  const baseLeftPrimaryW = measurePreparedWidth(ctx, leftPrimary, basePrimaryPx, defaultFont, defaultCjkFont)
+  const baseLeftSecondaryW = measurePreparedWidth(
+    ctx,
+    leftSecondary,
+    baseSecondaryPx,
+    defaultFont,
+    defaultCjkFont,
+  )
   const baseLeftW = Math.max(baseLeftPrimaryW, baseLeftSecondaryW)
 
-  const baseRightPrimaryW = measurePreparedWidth(ctx, rightPrimary, basePrimaryPx, defaultFont)
-  const baseRightSecondaryW = measurePreparedWidth(ctx, rightSecondary, baseSecondaryPx, defaultFont)
+  const baseRightPrimaryW = measurePreparedWidth(
+    ctx,
+    rightPrimary,
+    basePrimaryPx,
+    defaultFont,
+    defaultCjkFont,
+  )
+  const baseRightSecondaryW = measurePreparedWidth(
+    ctx,
+    rightSecondary,
+    baseSecondaryPx,
+    defaultFont,
+    defaultCjkFont,
+  )
   const baseRightTextW = Math.max(baseRightPrimaryW, baseRightSecondaryW)
 
   const hasLeftPrimary = baseLeftPrimaryW > 0
@@ -328,6 +380,7 @@ export async function renderSplitBar({
         primaryPx,
         defaultFont,
         primaryColor,
+        defaultCjkFont,
       )
       drawPreparedBlock(
         ctx,
@@ -337,9 +390,19 @@ export async function renderSplitBar({
         secondaryPx,
         defaultFont,
         secondaryColor,
+        defaultCjkFont,
       )
     } else if (hasLeftPrimary) {
-      drawPreparedBlock(ctx, leftPrimary, barLeft, barCenterY, primaryPx, defaultFont, primaryColor)
+      drawPreparedBlock(
+        ctx,
+        leftPrimary,
+        barLeft,
+        barCenterY,
+        primaryPx,
+        defaultFont,
+        primaryColor,
+        defaultCjkFont,
+      )
     } else {
       drawPreparedBlock(
         ctx,
@@ -349,6 +412,7 @@ export async function renderSplitBar({
         secondaryPx,
         defaultFont,
         secondaryColor,
+        defaultCjkFont,
       )
     }
   }
@@ -369,6 +433,7 @@ export async function renderSplitBar({
         primaryPx,
         defaultFont,
         primaryColor,
+        defaultCjkFont,
       )
       drawPreparedBlock(
         ctx,
@@ -378,6 +443,7 @@ export async function renderSplitBar({
         secondaryPx,
         defaultFont,
         secondaryColor,
+        defaultCjkFont,
       )
     } else if (hasRightPrimary) {
       drawPreparedBlock(
@@ -388,6 +454,7 @@ export async function renderSplitBar({
         primaryPx,
         defaultFont,
         primaryColor,
+        defaultCjkFont,
       )
     } else {
       drawPreparedBlock(
@@ -398,6 +465,7 @@ export async function renderSplitBar({
         secondaryPx,
         defaultFont,
         secondaryColor,
+        defaultCjkFont,
       )
     }
   }

@@ -55,8 +55,11 @@ describe('Built-in Presets & Schema Validator', () => {
 
     const validObj = JSON.parse(serializePreset(BUILTIN_PRESETS[0]))
 
-    const wrongVersion = { ...validObj, schemaVersion: 2 }
+    const wrongVersion = { ...validObj, schemaVersion: 3 }
     expect(validatePresetJson(JSON.stringify(wrongVersion)).ok).toBe(false)
+
+    const zeroVersion = { ...validObj, schemaVersion: 0 }
+    expect(validatePresetJson(JSON.stringify(zeroVersion)).ok).toBe(false)
 
     const emptyId = { ...validObj, id: '   ' }
     expect(validatePresetJson(JSON.stringify(emptyId)).ok).toBe(false)
@@ -90,5 +93,72 @@ describe('Built-in Presets & Schema Validator', () => {
       config: { ...validObj.config, templates: 'invalid' },
     }
     expect(validatePresetJson(JSON.stringify(badTemplates)).ok).toBe(false)
+
+    const badDefaultCjkFont = {
+      ...validObj,
+      schemaVersion: 2,
+      config: { ...validObj.config, defaultCjkFont: 123 },
+    }
+    expect(validatePresetJson(JSON.stringify(badDefaultCjkFont)).ok).toBe(false)
+
+    const badLineCjkFont = {
+      ...validObj,
+      schemaVersion: 2,
+      config: {
+        ...validObj.config,
+        templates: [
+          {
+            ...validObj.config.templates[0],
+            font: { ...validObj.config.templates[0].font, cjkFontFamily: 42 },
+          },
+        ],
+      },
+    }
+    expect(validatePresetJson(JSON.stringify(badLineCjkFont)).ok).toBe(false)
+  })
+
+  it('supports schemaVersion 2 with defaultCjkFont and per-line cjkFontFamily while keeping v1 compatibility', () => {
+    const base = BUILTIN_PRESETS[0]
+
+    // v1 without CJK font stays schemaVersion 1
+    const v1Json = serializePreset(base)
+    const v1Parsed = JSON.parse(v1Json)
+    expect(v1Parsed.schemaVersion).toBe(1)
+    expect(validatePresetJson(v1Json).ok).toBe(true)
+
+    // Preset with defaultCjkFont or line cjkFontFamily emits schemaVersion 2 automatically
+    const withDefaultCjk = {
+      ...base,
+      config: {
+        ...base.config,
+        defaultCjkFont: 'Noto Serif SC',
+      },
+    }
+    const v2FromDefaultJson = serializePreset(withDefaultCjk)
+    expect(JSON.parse(v2FromDefaultJson).schemaVersion).toBe(2)
+    const v2Validated = validatePresetJson(v2FromDefaultJson)
+    expect(v2Validated.ok).toBe(true)
+    if (v2Validated.ok) {
+      expect(v2Validated.preset.schemaVersion).toBe(2)
+      expect(v2Validated.preset.config.defaultCjkFont).toBe('Noto Serif SC')
+    }
+
+    // Preset with per-line cjkFontFamily emits schemaVersion 2
+    const withLineCjk = {
+      ...base,
+      config: {
+        ...base.config,
+        templates: base.config.templates.map((line, i) =>
+          i === 0 ? { ...line, font: { ...line.font, cjkFontFamily: 'Source Han Sans SC' } } : line,
+        ),
+      },
+    }
+    const v2FromLineJson = serializePreset(withLineCjk)
+    expect(JSON.parse(v2FromLineJson).schemaVersion).toBe(2)
+    const v2LineValidated = validatePresetJson(v2FromLineJson)
+    expect(v2LineValidated.ok).toBe(true)
+    if (v2LineValidated.ok) {
+      expect(v2LineValidated.preset.config.templates[0].font.cjkFontFamily).toBe('Source Han Sans SC')
+    }
   })
 })

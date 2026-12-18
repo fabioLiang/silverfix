@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { t } from '../i18n'
 import { PreviewRenderBridge } from '../services/render-bridge'
-import { studioStore, useStudioStore } from '../store/useStudioStore'
+import { selectActiveConfig, studioStore, useStudioStore } from '../store/useStudioStore'
 import type { PreviewRenderOutput } from '../types/studio'
 import { CurtainGripIcon, ImageIcon, UploadIcon } from './Icons'
 
@@ -27,7 +27,8 @@ export function LiveCanvasViewport({
   loadingSamples = false,
 }: LiveCanvasViewportProps) {
   const locale = useStudioStore((s) => s.locale)
-  const config = useStudioStore((s) => s.config)
+  const config = useStudioStore(selectActiveConfig)
+  const exportOptions = useStudioStore((s) => s.exportOptions)
   const photos = useStudioStore((s) => s.photos)
   const selectedPhotoId = useStudioStore((s) => s.selectedPhotoId)
   const zoom = useStudioStore((s) => s.zoom)
@@ -111,6 +112,7 @@ export function LiveCanvasViewport({
         format: 'image/jpeg',
         quality: 90,
         maxPreviewEdge: 1400,
+        colorSpace: exportOptions.colorSpace,
         customFonts: customFontPayloads.length > 0 ? customFontPayloads : undefined,
       },
       (output) => {
@@ -137,7 +139,7 @@ export function LiveCanvasViewport({
         }
       },
     )
-  }, [selectedPhoto, config, customFonts, onInitialRenderComplete])
+  }, [selectedPhoto, config, customFonts, exportOptions.colorSpace, onInitialRenderComplete])
 
   const handleFileInput = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -292,7 +294,7 @@ export function LiveCanvasViewport({
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+            accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp,.zip,application/zip"
             multiple
             className="sf-sr-only"
             onChange={handleFileInput}

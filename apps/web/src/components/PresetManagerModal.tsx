@@ -8,7 +8,12 @@ import {
 import { t } from '../i18n'
 import { triggerBlobDownload } from '../services/export/single-export'
 import { deletePreset, listPresets, savePreset } from '../services/storage/asset-db'
-import { studioStore, useStudioStore } from '../store/useStudioStore'
+import {
+  selectActiveConfig,
+  selectActivePresetId,
+  studioStore,
+  useStudioStore,
+} from '../store/useStudioStore'
 import { DownloadIcon, EditIcon, SaveIcon, TrashIcon, UploadIcon } from './Icons'
 import { Dialog } from './ui/Dialog'
 
@@ -33,9 +38,9 @@ function downloadPresetJson(preset: WatermarkPreset): void {
 export function PresetManagerModal() {
   const locale = useStudioStore((s) => s.locale)
   const activeModal = useStudioStore((s) => s.activeModal)
-  const config = useStudioStore((s) => s.config)
+  const config = useStudioStore(selectActiveConfig)
   const userPresets = useStudioStore((s) => s.userPresets)
-  const activePresetId = useStudioStore((s) => s.activePresetId)
+  const activePresetId = useStudioStore(selectActivePresetId)
 
   const [nameInput, setNameInput] = useState('')
   const [nameEnInput, setNameEnInput] = useState('')

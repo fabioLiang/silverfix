@@ -23,7 +23,10 @@ import type {
   MeasuredLine,
   RenderOptions,
   RenderResult,
+  ResolvedColorSpace,
 } from '../types'
+import { createDefaultCanvasFactory } from './canvas-factory'
+import { acquire2DContext, resolveCanvasColorSpace } from './color-space'
 import { renderSplitBar } from './split-bar-renderer'
 import {
   getDrawableSize,
@@ -31,31 +34,7 @@ import {
   resolveTemplateSlots,
 } from './text-renderer'
 
-/**
- * Creates a cross-environment Canvas factory supporting HTMLCanvasElement (main thread)
- * and OffscreenCanvas (Web Worker / modern browsers).
- */
-export function createDefaultCanvasFactory(): CanvasFactory {
-  return (width: number, height: number): CanvasLike => {
-    const w = Math.max(1, Math.round(width))
-    const h = Math.max(1, Math.round(height))
-
-    if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
-      const canvas = document.createElement('canvas')
-      canvas.width = w
-      canvas.height = h
-      return canvas
-    }
-
-    if (typeof OffscreenCanvas !== 'undefined') {
-      return new OffscreenCanvas(w, h)
-    }
-
-    throw new Error(
-      'SilverFix: Neither document.createElement("canvas") nor OffscreenCanvas is available in this runtime.',
-    )
-  }
-}
+export { createDefaultCanvasFactory } from './canvas-factory'
 
 function resolveAssetUrl(baseUrl: string, url: string): string {
   if (!url) {
@@ -199,6 +178,7 @@ async function renderCenteredLines(
   brandInfo: ReturnType<typeof resolveBrandInfo>,
   canvasFactory: CanvasFactory,
   assetLoader: AssetLoader,
+  colorSpace: ResolvedColorSpace,
 ): Promise<RenderedTemplateLine[]> {
   const activeTemplates = config.templates.filter((t) => t.enabled)
   const results: RenderedTemplateLine[] = []
@@ -223,6 +203,7 @@ async function renderCenteredLines(
       isDarkBg,
       canvasFactory,
       assetLoader,
+      colorSpace,
     )
     if (rendered) {
       results.push(rendered)
@@ -307,6 +288,7 @@ export async function renderWatermark(
   const startMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
   const canvasFactory = options.canvasFactory ?? createDefaultCanvasFactory()
   const assetLoader = options.assetLoader ?? createDefaultAssetLoader(options.assetBaseUrl ?? '/')
+  const targetColorSpace = resolveCanvasColorSpace(options.colorSpace, options.canvasFactory)
 
   const origSize = getDrawableSize(source)
   if (origSize.width <= 0 || origSize.height <= 0) {
@@ -323,10 +305,7 @@ export async function renderWatermark(
     const workW = Math.max(1, Math.round(origSize.width * previewScale))
     const workH = Math.max(1, Math.round(origSize.height * previewScale))
     const workCanvas = canvasFactory(workW, workH)
-    const workCtx = workCanvas.getContext('2d')
-    if (!workCtx) {
-      throw new Error('renderWatermark: failed to acquire working preview 2D context')
-    }
+    const { ctx: workCtx } = acquire2DContext(workCanvas, targetColorSpace)
     workCtx.imageSmoothingEnabled = true
     workCtx.imageSmoothingQuality = 'high'
     workCtx.drawImage(source, 0, 0, workW, workH)
@@ -367,6 +346,7 @@ export async function renderWatermark(
       brandInfo,
       canvasFactory,
       assetLoader,
+      targetColorSpace,
     )
 
     let measured: MeasuredLine[] = renderedLines.map((l) => ({ width: l.width, height: l.height }))
@@ -387,6 +367,7 @@ export async function renderWatermark(
           brandInfo,
           canvasFactory,
           assetLoader,
+          targetColorSpace,
         )
         measured = renderedLines.map((l) => ({ width: l.width, height: l.height }))
         centeredLayout = computeCenteredLayout(workSize, config, measured, guard)
@@ -411,10 +392,7 @@ export async function renderWatermark(
     clamped = splitLayout.clamped
 
     const outCanvas = canvasFactory(canvasWidth, canvasHeight)
-    const ctx = outCanvas.getContext('2d')
-    if (!ctx) {
-      throw new Error('renderWatermark: failed to acquire destination 2D context')
-    }
+    const { ctx, colorSpace: actualColorSpace } = acquire2DContext(outCanvas, targetColorSpace)
 
     await renderBackgroundPass(
       ctx,
@@ -425,6 +403,7 @@ export async function renderWatermark(
       config,
       Boolean(options.maxPreviewEdge),
       canvasFactory,
+      targetColorSpace,
     )
 
     drawMainPhoto(ctx, workSource, mainX, mainY, mainWidth, mainHeight, config, isDarkBg)
@@ -449,15 +428,13 @@ export async function renderWatermark(
       originalHeight: origSize.height,
       renderMs: Math.max(0, Math.round(endMs - startMs)),
       clamped,
+      colorSpace: actualColorSpace,
     }
   }
 
   // Centered layout compositing
   const outCanvas = canvasFactory(canvasWidth, canvasHeight)
-  const ctx = outCanvas.getContext('2d')
-  if (!ctx) {
-    throw new Error('renderWatermark: failed to acquire destination 2D context')
-  }
+  const { ctx, colorSpace: actualColorSpace } = acquire2DContext(outCanvas, targetColorSpace)
 
   await renderBackgroundPass(
     ctx,
@@ -468,6 +445,7 @@ export async function renderWatermark(
     config,
     Boolean(options.maxPreviewEdge),
     canvasFactory,
+    targetColorSpace,
   )
 
   drawMainPhoto(ctx, workSource, mainX, mainY, mainWidth, mainHeight, config, isDarkBg)
@@ -509,6 +487,7 @@ export async function renderWatermark(
     originalHeight: origSize.height,
     renderMs: Math.max(0, Math.round(endMs - startMs)),
     clamped,
+    colorSpace: actualColorSpace,
   }
 }
 
@@ -521,6 +500,7 @@ async function renderBackgroundPass(
   config: FrameConfig,
   isPreview: boolean,
   canvasFactory: CanvasFactory,
+  colorSpace: ResolvedColorSpace,
 ): Promise<void> {
   if (config.backgroundMode === 'solid') {
     ctx.save()
@@ -545,10 +525,7 @@ async function renderBackgroundPass(
   }
 
   const blurCanvas = canvasFactory(blurW, blurH)
-  const blurCtx = blurCanvas.getContext('2d')
-  if (!blurCtx) {
-    throw new Error('renderWatermark: failed to acquire blur buffer 2D context')
-  }
+  const { ctx: blurCtx } = acquire2DContext(blurCanvas, colorSpace)
 
   const coverScale = Math.max(blurW / workSize.width, blurH / workSize.height)
   const coverW = workSize.width * coverScale

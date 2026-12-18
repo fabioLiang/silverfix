@@ -1,4 +1,5 @@
 import type {
+  ColorSpaceMode,
   ExifData,
   ExportFormat,
   FrameConfig,
@@ -22,6 +23,9 @@ export interface PhotoItem {
   exifOverrides: Partial<ExifData>
   customBrandKey?: string | null
   customLogoUrl?: string | null
+  configOverride?: FrameConfig | null
+  overridePresetId?: string | null
+  isWideGamut?: boolean
   status: 'idle' | 'rendering' | 'done' | 'error'
   progress: number
   errorMsg?: string
@@ -75,11 +79,19 @@ export interface WorkerCustomFontPayload {
   buffer: ArrayBuffer
 }
 
+export interface ExportPipelineOptions {
+  preserveExif: boolean
+  stripGps: boolean
+  preserveIccProfile: boolean
+  colorSpace: ColorSpaceMode
+}
+
 export interface RenderRequestOptions {
   format: ExportFormat
   quality: number
   maxPreviewEdge?: number
+  colorSpace?: ColorSpaceMode
   customFonts?: WorkerCustomFontPayload[]
 }
 
-export type { ExifData, ExportFormat, FrameConfig, ParsedExifResult }
+export type { ColorSpaceMode, ExifData, ExportFormat, FrameConfig, ParsedExifResult }

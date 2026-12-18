@@ -1,6 +1,7 @@
 import type { RenderResult } from '@silverfix/core'
 import type {
   ExportFormat,
+  ExportPipelineOptions,
   FrameConfig,
   PhotoItem,
   WorkerCustomFontPayload,
@@ -58,11 +59,16 @@ export async function exportSinglePhoto(
   format: ExportFormat,
   quality: number,
   customFonts?: WorkerCustomFontPayload[],
+  exportOpts?: Partial<ExportPipelineOptions>,
 ): Promise<RenderResult> {
   const result = await renderFullResolution(photo, config, {
     format,
     quality,
     customFonts,
+    colorSpace: exportOpts?.colorSpace,
+    preserveExif: exportOpts?.preserveExif,
+    stripGps: exportOpts?.stripGps,
+    preserveIccProfile: exportOpts?.preserveIccProfile,
   })
   const fileName = getExportFileName(photo.fileName, format)
   triggerBlobDownload(result.blob, fileName)

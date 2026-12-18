@@ -6,10 +6,11 @@ import {
   isDirectoryPickerSupported,
 } from '../services/export/batch-exporter'
 import { exportSinglePhoto, getExportFileName } from '../services/export/single-export'
-import { studioStore, useStudioStore } from '../store/useStudioStore'
-import type { ExportFormat } from '../types/studio'
+import { selectActiveConfig, studioStore, useStudioStore } from '../store/useStudioStore'
+import type { ColorSpaceMode, ExportFormat } from '../types/studio'
 import { ArchiveIcon, CloseIcon, DownloadIcon, FolderIcon } from './Icons'
 import { SliderControl } from './ui/SliderControl'
+import { Switch } from './ui/Switch'
 
 const FORMAT_OPTIONS: ReadonlyArray<{ label: string; value: ExportFormat }> = [
   { label: 'JPEG', value: 'image/jpeg' },
@@ -17,11 +18,22 @@ const FORMAT_OPTIONS: ReadonlyArray<{ label: string; value: ExportFormat }> = [
   { label: 'WebP', value: 'image/webp' },
 ]
 
+const COLOR_SPACE_OPTIONS: ReadonlyArray<{
+  value: ColorSpaceMode
+  labelKey: 'export.colorSpaceAuto' | 'export.colorSpaceSrgb' | 'export.colorSpaceP3'
+}> = [
+  { value: 'auto', labelKey: 'export.colorSpaceAuto' },
+  { value: 'srgb', labelKey: 'export.colorSpaceSrgb' },
+  { value: 'display-p3', labelKey: 'export.colorSpaceP3' },
+]
+
 export function ExportBar() {
   const locale = useStudioStore((s) => s.locale)
-  const config = useStudioStore((s) => s.config)
+  const activeConfig = useStudioStore(selectActiveConfig)
+  const globalConfig = useStudioStore((s) => s.config)
   const exportFormat = useStudioStore((s) => s.exportFormat)
   const exportQuality = useStudioStore((s) => s.exportQuality)
+  const exportOptions = useStudioStore((s) => s.exportOptions)
   const photos = useStudioStore((s) => s.photos)
   const selectedPhotoId = useStudioStore((s) => s.selectedPhotoId)
   const customFonts = useStudioStore((s) => s.customFonts)
@@ -53,10 +65,11 @@ export function ExportBar() {
     try {
       const result = await exportSinglePhoto(
         selectedPhoto,
-        config,
+        activeConfig,
         exportFormat,
         exportQuality,
         customFontPayloads.length > 0 ? customFontPayloads : undefined,
+        exportOptions,
       )
       const fileName = getExportFileName(selectedPhoto.fileName, exportFormat)
       studioStore.pushToast(
@@ -97,12 +110,13 @@ export function ExportBar() {
       const runner = mode === 'zip' ? exportBatchAsZip : exportBatchToDirectory
       const res = await runner(
         photos,
-        config,
+        globalConfig,
         exportFormat,
         exportQuality,
         customFontPayloads.length > 0 ? customFontPayloads : undefined,
         (progress) => studioStore.setBatchProgress(progress),
         controller.signal,
+        exportOptions,
       )
 
       if (res.cancelled) {
@@ -160,12 +174,90 @@ export function ExportBar() {
         min={10}
         max={100}
         step={1}
+        defaultValue={92}
+        resetTitle={t(locale, 'slider.resetHint')}
         disabled={exportFormat === 'image/png'}
         formatValue={(v) =>
           exportFormat === 'image/png' ? t(locale, 'export.lossless') : `${v}%`
         }
         onChange={(val) => studioStore.setExportQuality(val)}
       />
+
+      <div className="sf-export-meta-block">
+        <div className="sf-export-switches-grid">
+          <div className="sf-export-switch-row">
+            <label htmlFor="sf-exp-exif" className="sf-export-switch-label">
+              {t(locale, 'export.preserveExif')}
+            </label>
+            <Switch
+              id="sf-exp-exif"
+              checked={exportOptions.preserveExif}
+              ariaLabel={t(locale, 'export.preserveExif')}
+              data-testid="toggle-preserve-exif"
+              onCheckedChange={(checked) =>
+                studioStore.setExportOptions({ preserveExif: checked })
+              }
+            />
+          </div>
+
+          <div
+            className="sf-export-switch-row"
+            data-disabled={!exportOptions.preserveExif ? 'true' : undefined}
+          >
+            <label htmlFor="sf-exp-gps" className="sf-export-switch-label">
+              {t(locale, 'export.stripGps')}
+            </label>
+            <Switch
+              id="sf-exp-gps"
+              checked={exportOptions.stripGps}
+              disabled={!exportOptions.preserveExif}
+              ariaLabel={t(locale, 'export.stripGps')}
+              data-testid="toggle-strip-gps"
+              onCheckedChange={(checked) =>
+                studioStore.setExportOptions({ stripGps: checked })
+              }
+            />
+          </div>
+
+          <div className="sf-export-switch-row">
+            <label htmlFor="sf-exp-icc" className="sf-export-switch-label">
+              {t(locale, 'export.preserveIcc')}
+            </label>
+            <Switch
+              id="sf-exp-icc"
+              checked={exportOptions.preserveIccProfile}
+              ariaLabel={t(locale, 'export.preserveIcc')}
+              data-testid="toggle-preserve-icc"
+              onCheckedChange={(checked) =>
+                studioStore.setExportOptions({ preserveIccProfile: checked })
+              }
+            />
+          </div>
+        </div>
+
+        <div className="sf-row">
+          <span className="sf-label-muted">{t(locale, 'export.colorSpace')}</span>
+          <div
+            className="sf-segmented"
+            style={{ width: '174px' }}
+            role="group"
+            aria-label={t(locale, 'export.colorSpace')}
+            data-testid="color-space-group"
+          >
+            {COLOR_SPACE_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                className="sf-segmented-btn sf-mono-num"
+                data-active={exportOptions.colorSpace === opt.value}
+                onClick={() => studioStore.setExportOptions({ colorSpace: opt.value })}
+              >
+                {t(locale, opt.labelKey)}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
 
       <button
         type="button"

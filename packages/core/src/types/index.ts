@@ -3,6 +3,9 @@ export type ExportFormat = 'image/jpeg' | 'image/png' | 'image/webp'
 export type CaseTransform = 'default' | 'uppercase' | 'lowercase'
 export type VerticalAlign = 'baseline' | 'center'
 export type BackgroundMode = 'blur' | 'solid'
+export type SchemaVersion = 1 | 2
+export type ColorSpaceMode = 'auto' | 'srgb' | 'display-p3'
+export type ResolvedColorSpace = 'srgb' | 'display-p3'
 
 export interface ExifData {
   Make?: string
@@ -48,6 +51,7 @@ export interface FieldMeta {
 
 export interface FontStyle {
   fontFamily: string
+  cjkFontFamily?: string
   sizePercent: number
   bold: boolean
   italic: boolean
@@ -105,6 +109,7 @@ export interface FrameConfig {
   aspectRatio: { w: number; h: number }
   landscapeOutput: boolean
   defaultFont: string
+  defaultCjkFont?: string
   templates: TextTemplateLine[]
   fieldOverrides: Record<string, FieldOverride>
   customFields: FieldOverride[]
@@ -117,11 +122,15 @@ export interface ExportOptions {
   maxPreviewEdge?: number
   maxCanvasEdge?: number
   maxCanvasPixels?: number
+  colorSpace?: ColorSpaceMode
+  preserveExif?: boolean
+  stripGps?: boolean
+  preserveIccProfile?: boolean
 }
 
 export interface WatermarkPreset {
   id: string
-  schemaVersion: 1
+  schemaVersion: SchemaVersion
   name: string
   nameEn: string
   description: string
@@ -187,4 +196,22 @@ export interface RenderResult {
   originalHeight: number
   renderMs: number
   clamped: boolean
+  colorSpace?: ResolvedColorSpace
+}
+
+export interface ExtractedJpegMetadata {
+  exifPayload: Uint8Array | null
+  iccPayloads: Uint8Array[]
+  iccProfile: Uint8Array | null
+  isWideGamut: boolean
+}
+
+export interface MetadataInjectionOptions {
+  format: ExportFormat
+  width?: number
+  height?: number
+  preserveExif?: boolean
+  stripGps?: boolean
+  preserveIccProfile?: boolean
+  overrideIccProfile?: Uint8Array | null
 }

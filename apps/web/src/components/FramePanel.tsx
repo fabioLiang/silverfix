@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { t } from '../i18n'
-import { studioStore, useStudioStore } from '../store/useStudioStore'
+import { selectActiveConfig, studioStore, useStudioStore } from '../store/useStudioStore'
 import { SwapIcon } from './Icons'
 import { CollapsibleSection } from './ui/CollapsibleSection'
 import { SliderControl } from './ui/SliderControl'
@@ -21,9 +21,10 @@ const ASPECT_PRESETS: ReadonlyArray<{ label: string; w: number; h: number }> = [
 
 export function FramePanel() {
   const locale = useStudioStore((s) => s.locale)
-  const config = useStudioStore((s) => s.config)
+  const config = useStudioStore(selectActiveConfig)
 
   const idPrefix = useId()
+  const resetHint = t(locale, 'slider.resetHint')
   const snapshot = () => studioStore.pushHistorySnapshot()
 
   return (
@@ -101,6 +102,8 @@ export function FramePanel() {
             min={0}
             max={100}
             step={1}
+            defaultValue={60}
+            resetTitle={resetHint}
             onInteractionStart={snapshot}
             onChange={(val) =>
               studioStore.setConfig((prev) => ({ ...prev, bgBlur: val }), false)
@@ -157,6 +160,8 @@ export function FramePanel() {
           max={100}
           step={1}
           unit="%"
+          defaultValue={90}
+          resetTitle={resetHint}
           onInteractionStart={snapshot}
           onChange={(val) =>
             studioStore.setConfig((prev) => ({ ...prev, mainImageWidthRate: val }), false)
@@ -171,6 +176,8 @@ export function FramePanel() {
           max={30}
           step={0.5}
           unit="%"
+          defaultValue={6}
+          resetTitle={resetHint}
           onInteractionStart={snapshot}
           onChange={(val) =>
             studioStore.setConfig((prev) => ({ ...prev, minTopBottomMargin: val }), false)
@@ -186,6 +193,8 @@ export function FramePanel() {
             max={10}
             step={0.1}
             unit="%"
+            defaultValue={1.5}
+            resetTitle={resetHint}
             onInteractionStart={snapshot}
             onChange={(val) =>
               studioStore.setConfig((prev) => ({ ...prev, textMargin: val }), false)
@@ -215,6 +224,8 @@ export function FramePanel() {
             max={100}
             step={1}
             unit="‰"
+            defaultValue={20}
+            resetTitle={resetHint}
             onInteractionStart={snapshot}
             onChange={(val) =>
               studioStore.setConfig((prev) => ({ ...prev, radius: val }), false)
@@ -243,6 +254,8 @@ export function FramePanel() {
             min={0}
             max={100}
             step={1}
+            defaultValue={25}
+            resetTitle={resetHint}
             onInteractionStart={snapshot}
             onChange={(val) =>
               studioStore.setConfig((prev) => ({ ...prev, shadow: val }), false)
@@ -367,6 +380,8 @@ export function FramePanel() {
             max={25}
             step={0.5}
             unit="%"
+            defaultValue={12}
+            resetTitle={resetHint}
             onInteractionStart={snapshot}
             onChange={(val) =>
               studioStore.setConfig(
@@ -387,6 +402,8 @@ export function FramePanel() {
             max={15}
             step={0.5}
             unit="%"
+            defaultValue={4}
+            resetTitle={resetHint}
             onInteractionStart={snapshot}
             onChange={(val) =>
               studioStore.setConfig(

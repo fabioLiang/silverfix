@@ -25,6 +25,9 @@ export const enUS = {
   'filmstrip.exifDetected': 'EXIF metadata detected',
   'filmstrip.exifMissing': 'No EXIF detected — edit manually in EXIF tab',
   'filmstrip.empty': 'No photos loaded yet. Import files or load built-in samples.',
+  'filmstrip.customStyleShort': 'CUSTOM',
+  'filmstrip.customStyleBadge': 'This photo uses a custom per-photo style',
+  'filmstrip.wideGamutBadge': 'Wide-gamut photo (Display P3)',
 
   // Viewport & Dropzone
   'viewport.before': 'BEFORE',
@@ -33,11 +36,11 @@ export const enUS = {
   'viewport.clamped': 'CLAMPED',
   'viewport.emptyTitle': 'Darkroom Canvas Ready',
   'viewport.emptyDesc':
-    'Drop JPEG, PNG, or WebP photos anywhere here. 100% browser-local processing with zero server upload.',
+    'Drop JPEG, PNG, WebP photos, or ZIP archives anywhere here. 100% browser-local processing with zero server upload.',
   'viewport.emptyImport': 'Select Photos',
   'viewport.emptySamples': 'Load Built-in Samples',
   'viewport.dropTitle': 'Drop Photos to Import',
-  'viewport.dropDesc': 'Supports JPEG, PNG, and WebP. EXIF tags are parsed locally.',
+  'viewport.dropDesc': 'Supports JPEG, PNG, WebP, and ZIP archives. EXIF tags are parsed locally.',
   'viewport.renderError': 'Preview render failed: {error}',
 
   // Presets & Inspector Tabs
@@ -50,6 +53,16 @@ export const enUS = {
   'tabs.frame': 'Frame',
   'tabs.templates': 'Templates',
   'tabs.exif': 'EXIF',
+
+  // Style Scope Strip
+  'styleScope.global': 'Global Style',
+  'styleScope.custom': 'Custom Style',
+  'styleScope.customizePhoto': 'Customize Photo',
+  'styleScope.syncToAll': 'Sync to All',
+  'styleScope.useGlobal': 'Use Global',
+
+  // Slider Controls
+  'slider.resetHint': 'Double-click to reset to default',
 
   // Frame Panel
   'frame.sectionLayout': 'Layout & Backdrop',
@@ -91,6 +104,14 @@ export const enUS = {
   // Templates Panel
   'templates.heading': 'Typography & Lines',
   'templates.defaultFont': 'Base Typeface',
+  'templates.defaultLatinFont': 'Default Latin Font',
+  'templates.defaultCjkFont': 'Default CJK Font',
+  'templates.cjkFontAuto': 'Auto / Follow Latin',
+  'templates.cjkFontSans': 'PingFang / Noto Sans CJK (Sans)',
+  'templates.cjkFontSerif': 'Songti / Noto Serif CJK (Serif)',
+  'templates.cjkFontKai': 'Kaiti / LXGW WenKai (Kai)',
+  'templates.lineCjkFont': 'CJK Font',
+  'templates.inheritCjkFont': 'Follow Global CJK',
   'templates.fontSans': 'IBM Plex Sans (Studio)',
   'templates.fontMono': 'IBM Plex Mono (Technical)',
   'templates.fontSerif': 'Editorial Serif',
@@ -192,6 +213,13 @@ export const enUS = {
   'export.format': 'Format',
   'export.quality': 'Quality',
   'export.lossless': 'Lossless',
+  'export.preserveExif': 'Preserve EXIF',
+  'export.stripGps': 'Strip GPS',
+  'export.preserveIcc': 'Preserve ICC',
+  'export.colorSpace': 'Color Space',
+  'export.colorSpaceAuto': 'Auto',
+  'export.colorSpaceSrgb': 'sRGB',
+  'export.colorSpaceP3': 'P3',
   'export.ctaSingle': 'Export Image',
   'export.ctaExporting': 'Rendering…',
   'export.ctaBatch': 'Batch Export ({count})',
@@ -215,9 +243,13 @@ export const enUS = {
   'toast.samplesLoaded': 'Loaded {count} built-in sample photos.',
   'toast.samplesFailed': 'Failed to load built-in samples: {error}',
   'toast.photosImported': 'Imported {count} photo(s).',
-  'toast.importUnsupported': 'No supported image files found (JPEG, PNG, WebP).',
+  'toast.zipImported': 'Imported {count} photo(s) from ZIP & files.',
+  'toast.zipEmpty': 'No supported image files (JPEG, PNG, WebP) found inside ZIP archive.',
+  'toast.importUnsupported': 'No supported image files or ZIP archives found (JPEG, PNG, WebP, ZIP).',
   'toast.presetApplied': 'Applied preset: {name}',
   'toast.configReset': 'Frame settings reset to Classic Blur defaults.',
+  'toast.styleSyncedAll': 'Synced active style to global style for all photos.',
+  'toast.styleCleared': 'Cleared per-photo override; using global style.',
   'toast.exifCopied': 'EXIF metadata copied to clipboard.',
   'toast.exifCopyFailed': 'Unable to access clipboard.',
   'toast.exifReset': 'Photo EXIF overrides cleared.',

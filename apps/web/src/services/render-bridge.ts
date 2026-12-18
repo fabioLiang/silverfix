@@ -2,11 +2,13 @@ import {
   BRAND_REGISTRY,
   createDefaultAssetLoader,
   createDefaultCanvasFactory,
+  injectMetadataIntoBlob,
   renderWatermark,
   type FieldOverride,
   type RenderResult,
 } from '@silverfix/core'
 import type {
+  ColorSpaceMode,
   ExifData,
   ExportFormat,
   FrameConfig,
@@ -66,8 +68,54 @@ async function ensureDocumentCustomFonts(
   )
 }
 
+function cloneFieldOverride(field: FieldOverride): FieldOverride {
+  return {
+    ...field,
+    font: field.font ? { ...field.font } : undefined,
+  }
+}
+
+function cloneFrameConfig(source: FrameConfig): FrameConfig {
+  const clonedFieldOverrides: Record<string, FieldOverride> = {}
+  if (source.fieldOverrides) {
+    for (const [key, override] of Object.entries(source.fieldOverrides)) {
+      if (override) {
+        clonedFieldOverrides[key] = cloneFieldOverride(override)
+      }
+    }
+  }
+
+  return {
+    ...source,
+    aspectRatio: source.aspectRatio ? { ...source.aspectRatio } : { w: 4, h: 5 },
+    templates: Array.isArray(source.templates)
+      ? source.templates.map((line) => ({
+          ...line,
+          font: { ...line.font },
+        }))
+      : [],
+    fieldOverrides: clonedFieldOverrides,
+    customFields: Array.isArray(source.customFields)
+      ? source.customFields.map(cloneFieldOverride)
+      : [],
+    splitBar: {
+      ...source.splitBar,
+    },
+  }
+}
+
+function resolveEffectiveColorSpace(
+  photo: PhotoItem,
+  colorSpace?: ColorSpaceMode,
+): ColorSpaceMode | undefined {
+  if (colorSpace === 'auto') {
+    return photo.isWideGamut ? 'display-p3' : 'srgb'
+  }
+  return colorSpace
+}
+
 /**
- * Resolves per-photo EXIF overrides and per-photo brand/logo overrides into an isolated
+ * Resolves per-photo style, EXIF overrides, and brand/logo overrides into an isolated
  * ExifData and FrameConfig pair without mutating caller objects.
  */
 export function resolveEffectivePhotoRender(
@@ -82,18 +130,8 @@ export function resolveEffectivePhotoRender(
     }
   }
 
-  const config: FrameConfig = {
-    ...baseConfig,
-    fieldOverrides: {
-      ...baseConfig.fieldOverrides,
-      ...(baseConfig.fieldOverrides?.Make
-        ? { Make: { ...baseConfig.fieldOverrides.Make } }
-        : {}),
-    },
-    splitBar: {
-      ...baseConfig.splitBar,
-    },
-  }
+  const effectiveBase = photo.configOverride ?? baseConfig
+  const config = cloneFrameConfig(effectiveBase)
 
   const baseMakeOverride: FieldOverride = config.fieldOverrides.Make
     ? { ...config.fieldOverrides.Make }
@@ -171,6 +209,7 @@ export async function renderOnMainThread(
       format: options.format,
       quality: options.quality,
       maxPreviewEdge: options.maxPreviewEdge,
+      colorSpace: options.colorSpace,
       assetBaseUrl: baseUrl,
       canvasFactory: createDefaultCanvasFactory(),
       assetLoader: createDefaultAssetLoader(baseUrl),
@@ -364,6 +403,11 @@ export class PreviewRenderBridge {
 
       let renderResult: RenderResult | null = null
 
+      const previewOptions: RenderRequestOptions = {
+        ...options,
+        colorSpace: resolveEffectiveColorSpace(photo, options.colorSpace),
+      }
+
       if (this.workerClient.isAvailable) {
         try {
           const assetBlobs = await collectReferencedAssets(exif, config, baseUrl)
@@ -376,7 +420,7 @@ export class PreviewRenderBridge {
             config,
             assetBaseUrl: baseUrl,
             assetBlobs,
-            options,
+            options: previewOptions,
           })
         } catch {
           if (this.isStale(jobId)) {
@@ -387,7 +431,7 @@ export class PreviewRenderBridge {
       }
 
       if (!renderResult) {
-        renderResult = await renderOnMainThread(photo.file, exif, config, options)
+        renderResult = await renderOnMainThread(photo.file, exif, config, previewOptions)
       }
 
       if (this.isStale(jobId)) {
@@ -424,6 +468,10 @@ export async function renderFullResolution(
     format: ExportFormat
     quality: number
     customFonts?: WorkerCustomFontPayload[]
+    colorSpace?: ColorSpaceMode
+    preserveExif?: boolean
+    stripGps?: boolean
+    preserveIccProfile?: boolean
   },
 ): Promise<RenderResult> {
   const { exif, config } = resolveEffectivePhotoRender(photo, baseConfig)
@@ -432,14 +480,17 @@ export async function renderFullResolution(
     format: options.format,
     quality: options.quality,
     maxPreviewEdge: undefined,
+    colorSpace: resolveEffectiveColorSpace(photo, options.colorSpace),
     customFonts: options.customFonts,
   }
+
+  let result: RenderResult | null = null
 
   const workerClient = getExportWorkerClient()
   if (workerClient.isAvailable) {
     try {
       const assetBlobs = await collectReferencedAssets(exif, config, baseUrl)
-      return await workerClient.run({
+      result = await workerClient.run({
         sourceBlob: photo.file,
         exif,
         config,
@@ -448,9 +499,33 @@ export async function renderFullResolution(
         options: fullOptions,
       })
     } catch {
-      // Automatically fall back to main-thread rendering
+      result = null
     }
   }
 
-  return await renderOnMainThread(photo.file, exif, config, fullOptions)
+  if (!result) {
+    result = await renderOnMainThread(photo.file, exif, config, fullOptions)
+  }
+
+  if (options.preserveExif !== false || options.preserveIccProfile !== false) {
+    try {
+      const sourceBytes = new Uint8Array(await photo.file.arrayBuffer())
+      const injectedBlob = await injectMetadataIntoBlob(result.blob, sourceBytes, {
+        format: options.format,
+        width: result.width,
+        height: result.height,
+        preserveExif: options.preserveExif ?? true,
+        stripGps: options.stripGps ?? true,
+        preserveIccProfile: options.preserveIccProfile ?? true,
+      })
+      return {
+        ...result,
+        blob: injectedBlob,
+      }
+    } catch {
+      return result
+    }
+  }
+
+  return result
 }
