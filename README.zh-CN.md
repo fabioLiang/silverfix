@@ -9,6 +9,25 @@
 
 ---
 
+## 最近更新
+
+### v2.0（最新）
+- **更新日期**：`2026-12-18`
+- **更新内容**：
+  - **7 大装裱引擎与 20 款分类预设**（经典、色卡、画廊、毛玻璃、极简）：新增支持交互式 MMCQ 色块自定义的 Palette Bar、Color Walk、35mm 胶片 / 拍立得 / 极细展陈框、Liquid Glass 与角标极简。
+  - **画质与色彩管线升级**：无损二进制 EXIF 与 ICC 色彩配置回写（JPEG / PNG / WebP），强制重置 `Orientation=1` 且默认抹除 GPS 隐私；支持 Display P3 广色域、Ultra HDR Gain Map 保留、渐进式降采样锐化与确定性胶片颗粒。
+  - **专业格式导入与社媒导出**：支持 ZIP 压缩包直接拖入、零 WASM 相机 RAW 快速预览（`.CR3` / `.NEF` / `.ARW` / `.RAF` / `.DNG` 等）与原生 HEIC 解码、离线 274 城 GPS `{Location}` 地名解析，以及 3×3 社媒九宫格切图与 ZIP 打包导出。
+  - **排版与暗房操作体验**：中英双字体栈搭配、单张照片独立样式覆写与 **「同步至全部（Sync to All）」**、滑块双击一键复位，以及 88 项核心单元测试全通过。
+
+### v1.0（首个版本 · M1–M4）
+- **更新日期**：`2026-12-15`
+- **更新内容**：
+  - **100% 纯前端暗房工作台**：零上传浏览器本地管线，支持单次无损 Canvas2D 合片与三轮可分离 BoxBlur 柔化。
+  - **双经典引擎与 6 款内置预设**：居中柔化相框与经典分栏底栏（徕卡/小米风格），内置 16+ 相机品牌 32 枚矢量 SVG 徽标、15 项 EXIF 规范化解析与内联实时编辑器。
+  - **自定义资产与批量工作流**：可视化水印模板与自定义字段编辑器、IndexedDB 本地持久化（自定义字体/徽标/预设）、多 Worker 并发批量 ZIP / File System Access 本地目录导出、中英双语界面与移动端 PWA。
+
+---
+
 ## 核心特性与 v2.0 功能矩阵
 
 - **100% 本地隐私处理**：基于 `OffscreenCanvas` / `Canvas2D`、`exifr`、Web Worker 与 IndexedDB 构建，原始摄影作品永不离开用户设备。
@@ -99,3 +118,11 @@ VITE_BASE_PATH=/silverfix/ pnpm --filter @silverfix/web build
 ## 开源许可
 
 [MIT](./LICENSE) © 2026 fabioLiang
+
+---
+
+## 支持项目 ⭐
+
+如果 **SilverFix** 或这个在线摄影水印工具对你有帮助，欢迎在 GitHub 右上角点一个 **⭐ Star / 收藏** 支持一下！你的每一颗 Star 都是持续迭代与维护的最大动力。
+
+[![GitHub Stars](https://img.shields.io/github/stars/fabioLiang/silverfix?style=social)](https://github.com/fabioLiang/silverfix)

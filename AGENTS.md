@@ -132,7 +132,7 @@ SilverFix follows **Strict Control Plane vs. Execution Plane Separation** (full 
 
 ## 4. Required Verification Commands (Hard Gates)
 
-Every milestone PR / commit must pass the unified gate runner from `/home/antigravity/fabioLiang/silverfix`:
+Every milestone PR / commit must pass the unified gate runner from the repository root:
 
 ```bash
 # Run all 4 Hard Gates in sequence (recommended)
