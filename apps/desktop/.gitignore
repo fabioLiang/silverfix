@@ -1,0 +1,5 @@
+# Rust build artifacts
+src-tauri/target/
+
+# Generated Tauri schemas
+src-tauri/gen/schemas/

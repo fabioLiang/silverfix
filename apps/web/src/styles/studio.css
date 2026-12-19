@@ -2917,3 +2917,179 @@ button {
   }
 }
 
+/* Desktop-Only Integrations (Watch Folder & System Fonts) */
+.sf-watch-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--sf-text-muted);
+  flex-shrink: 0;
+}
+
+.sf-watch-dot[data-active="true"] {
+  background-color: var(--sf-status-ok);
+}
+
+.sf-watch-dot[data-state="processing"] {
+  background-color: var(--sf-status-warn);
+}
+
+.sf-watch-path-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sf-watch-path-row .sf-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sf-watch-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  background-color: var(--sf-bg-input);
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius-sm);
+}
+
+.sf-watch-status-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sf-watch-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sf-text-primary);
+}
+
+.sf-watch-count {
+  font-size: 11px;
+  color: var(--sf-text-secondary);
+}
+
+.sf-watch-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sf-watch-meta {
+  font-size: 10.5px;
+  color: var(--sf-text-muted);
+}
+
+.sf-watch-recent-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  overflow-y: auto;
+  background-color: var(--sf-bg-input);
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius-sm);
+}
+
+.sf-watch-recent-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--sf-border-subtle);
+  font-size: 11.5px;
+}
+
+.sf-watch-recent-item:last-child {
+  border-bottom: none;
+}
+
+.sf-watch-recent-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sf-text-primary);
+}
+
+.sf-watch-recent-status {
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--sf-status-ok);
+}
+
+.sf-watch-recent-status[data-status="error"] {
+  color: var(--sf-status-error);
+}
+
+.sf-sysfont-divider {
+  border-top: 1px solid var(--sf-border);
+  padding-top: 12px;
+}
+
+.sf-sysfont-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sf-sysfont-count {
+  font-size: 10.5px;
+  color: var(--sf-text-muted);
+}
+
+.sf-sysfont-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 220px;
+  overflow-y: auto;
+  background-color: var(--sf-bg-input);
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius-sm);
+}
+
+.sf-sysfont-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--sf-border-subtle);
+}
+
+.sf-sysfont-item:last-child {
+  border-bottom: none;
+}
+
+.sf-sysfont-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--sf-text-primary);
+}
+
+.sf-sysfont-apply-btn {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+
