@@ -1,5 +1,6 @@
 export * from './types'
 export * from './exif'
+export * from './color'
 export * from './blur'
 export * from './layout'
 export * from './render'

@@ -13,7 +13,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-C9A87C?style=flat-square)](./LICENSE)
 [![Privacy](https://img.shields.io/badge/隐私-100%25_纯前端本地-2EA043?style=flat-square)](#why-silverfix)
 [![Brands](https://img.shields.io/badge/品牌徽标-22_品牌_%C2%B7_44_SVGs-3D6B99?style=flat-square)](#brands)
-[![Tests](https://img.shields.io/badge/单元测试-89_项通过-2EA043?style=flat-square)](#technical-reference)
+[![Presets](https://img.shields.io/badge/预设与引擎-22_预设_%C2%B7_8_引擎-8C6A4A?style=flat-square)](#showcase)
+[![Tests](https://img.shields.io/badge/单元测试-108_项通过-2EA043?style=flat-square)](#technical-reference)
 [![GitHub Stars](https://img.shields.io/github/stars/fabioLiang/silverfix?style=social)](https://github.com/fabioLiang/silverfix)
 
 <p>
@@ -74,8 +75,8 @@
 
 | | | |
 | :--- | :--- | :--- |
-| **🔒 零上传本地隐私**<br />所有 EXIF 解析、模糊计算、排版与 Canvas 合片均通过 Web Worker 与 IndexedDB 在浏览器本地执行，原始摄影作品永不离开设备。 | **🎞️ 无损 EXIF / ICC 与 Ultra HDR**<br />单次 Canvas 编码结合纯 TS 二进制 `APP1`（EXIF，`Orientation=1` 防双旋，默认抹除 GPS）与 `APP2`（ICC）回写，支持 Display P3 广色域与 Ultra HDR 保留。 | **🖼️ 7 大装裱引擎 · 20 款预设**<br />覆盖经典柔化相框、徕卡/小米分栏底栏、MMCQ 主色色卡、35mm 胶片齿孔框、拍立得、极细画廊框、Liquid Glass 液态毛玻璃与角标极简。 |
-| **🏷️ 22 品牌 · 44 枚矢量 SVG**<br />内置 22 个相机、镜头、无人机、运动相机与手机品牌的深/浅双色画布安全矢量徽标，并支持在 IndexedDB 中上传保存自定义 SVG/PNG 徽标。 | **📦 批量 ZIP / 目录导出与九宫格**<br />支持拖入文件夹、PKZIP 压缩包、HEIC 及零 WASM 相机 RAW 快速预览（`.CR3`/`.NEF`/`.ARW`/`.RAF`/`.DNG`）；支持批量 ZIP、本地目录直写与 3×3 九宫格切图。 | **🌐 离线 PWA 与中英双语**<br />可安装的离线渐进式 Web 应用，支持 `中文 / EN` 一键切换、离线 274 城 GPS `{Location}` 地名解析、中英双字体栈搭配与单张照片独立样式记忆。 |
+| **🔒 零上传本地隐私**<br />所有 EXIF 解析、模糊计算、排版与 Canvas 合片均通过 Web Worker 与 IndexedDB 在浏览器本地执行，原始摄影作品永不离开设备。 | **🎞️ 无损 EXIF / ICC 与 3D LUT**<br />单次 Canvas 编码结合纯 TS 二进制 `APP1`（EXIF，`Orientation=1` 防双旋，默认抹除 GPS）与 `APP2`（ICC）回写，支持 Display P3、Ultra HDR 保留与 `.cube` 3D LUT 胶片调色。 | **🖼️ 8 大装裱引擎 · 22 款预设**<br />涵盖经典柔化相框、徕卡/小米分栏底栏、MMCQ 主色色卡、35mm 胶片齿孔框、拍立得、Liquid Glass、角标极简，以及全新 **自由拖拽画布** 与传统中文印章。 |
+| **🏷️ 22 品牌 · 44 枚矢量 SVG**<br />内置 22 个相机、镜头、无人机、运动相机与手机品牌的深/浅双色画布安全矢量徽标，并支持在 IndexedDB 中上传保存自定义 SVG/PNG 徽标。 | **📦 批量 ZIP / 剪贴板粘贴与九宫格**<br />支持 `Ctrl/Cmd+V` 粘贴导入、拖入文件夹、PKZIP 压缩包、HEIC 及零 WASM 相机 RAW 快速预览；支持批量 ZIP、本地目录直写、一键 **复制成片** 与 3×3 九宫格切图。 | **🌐 离线 PWA、二维码分享与快捷键**<br />可安装的离线 PWA，支持 `中文 / EN` 切换、离线 274 城 GPS `{Location}` 地名、零后端短链/二维码预设分享、40 步撤销重做与暗房快捷键体系。 |
 
 ---
 
@@ -122,7 +123,24 @@
   </tr>
 </table>
 
-<sub>另含 <strong>角标极简（Corner Minimal）</strong>——共 7 套排版引擎与 20 款精选预设，全部支持深度定制与 <code>.silverfix.json</code> 导入导出。</sub>
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./docs/assets/showcase-v3-lut-seal.jpg" alt="3D LUT Portra 400 与传统朱文印章（Sony α7M4 样张）" width="100%" /><br />
+      <strong>3D LUT 胶片调色 + 中文印章</strong><br />
+      <sub><code>Portra 400</code> <code>.cube</code> 色彩模拟叠加传统红色朱文印章（<code>银盐</code>）</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./docs/assets/showcase-v3-freeform.jpg" alt="自由拖拽画廊画布（含 Sony 徽标、EXIF 参数与朱文印章）" width="100%" /><br />
+      <strong>自由拖拽编辑画布（Freeform）</strong><br />
+      <sub>磁吸辅助线、可拖拽缩放的徽标 / EXIF 图层与朱文印章（<code>银盐手作</code>）</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+<sub>另含 <strong>角标极简（Corner Minimal）</strong>——共 8 套排版引擎与 22 款精选预设，全部支持深度定制、短链/二维码分享与 <code>.silverfix.json</code> 导入导出。</sub>
 
 ---
 
@@ -146,7 +164,17 @@
 
 ## 最近更新
 
-### v2.1 *（最新）*
+### v3.0 *（最新）*
+- **更新日期**：`2026-12-19`
+- **更新内容**：
+  - **自由拖拽画布与 22 款预设**：全新 `FreeformOverlay` 交互式自由画布编辑器，支持磁吸参考线、角点等比缩放、方向键微调及 4 类可移动图层（**文字**、**品牌徽标**、**色卡条**、**印章**），新增 2 款自由排版预设（共 **8 大引擎 / 22 款精选预设**）。
+  - **3D LUT `.cube` 胶片调色**：纯 TS 三线性插值 `.cube` LUT 调色引擎，内置 **6 款胶片风格**（含 `Portra 400`），并支持通过 IndexedDB 持久化导入自定义 `.cube` 文件。
+  - **传统中文印章落款**：矢量级清晰红色印章渲染器，支持 **朱文（`zhuwen`）** 与 **白文（`baiwen`）** 两种篆刻风格以及 1–4 字竖排自右向左排版。
+  - **零后端预设分享短链与离线二维码**：基于 `lz-string` 将任意预设压缩编码为 URL Hash 分享链接，并按需懒加载 `qrcode` 生成离线二维码，导入时通过 `validatePresetJson` 严格校验。
+  - **暗房效率与历史记录**：支持剪贴板粘贴导图（`Ctrl/Cmd+V`）、一键 **复制成片（Copy Image）**、**40 步撤销/重做** 历史栈以及基于 `tinykeys` 的暗房快捷键体系（含按住 `Space` 实时对比原图与 `?` 速查弹窗）。
+  - **质量门禁**：**108/108** 项核心单元测试通过，中英双语 i18n 键 **418/418** 完全对齐。
+
+### v2.1
 - **更新日期**：`2026-12-19`
 - **更新内容**：
   - **构建与包体积优化**：引入 Rollup 手动分包策略，主应用包体积由 `609 kB` 降至 `310 kB`，实现 **零 Vite 构建警告**。
@@ -189,10 +217,10 @@ flowchart TD
     CORE["@silverfix/core<br/>(与框架解耦的纯 TypeScript 内核)"]
     EXIF["1. EXIF / RAW / ICC / Ultra HDR<br/>(exifr · 无损二进制回写)"]
     BLUR["2. 背景引擎<br/>(三轮 BoxBlur · MMCQ · BT.709)"]
-    GEO["3. 7 套排版几何引擎<br/>(+ Canvas 显存安全熔断)"]
-    COMP["4. 单次合片器<br/>(Display P3 / sRGB · 轻度锐化)"]
+    GEO["3. 8 套排版几何引擎<br/>(含自由画布 + 显存安全熔断)"]
+    COMP["4. 单次合片器<br/>(Display P3 · 3D LUT · 印章 · 轻度锐化)"]
     ENC["5. 最终编码器<br/>(JPEG / PNG / WebP Blob)"]
-    OUT["导出适配器<br/>单文件下载 · 纯 TS PKZIP · 本地目录直写 · 九宫格切图"]
+    OUT["导出适配器<br/>单文件下载 · 复制成片 · 纯 TS PKZIP · 目录直写 · 九宫格"]
 
     UI <--> IDB
     UI --> PW
@@ -221,11 +249,12 @@ silverfix/
 │   └── core/                # @silverfix/core — 与框架解耦的纯 TS 渲染与 EXIF 内核
 │       ├── src/types/       # 共享不可变契约与预设 Schema（v1 | v2）
 │       ├── src/exif/        # exifr 解析、22 品牌注册表、无损 EXIF/ICC/Ultra HDR、RAW 与离线 GPS
+│       ├── src/color/       # 3D LUT（.cube）三线性调色引擎与 6 款内置胶片风格
 │       ├── src/blur/        # 三轮 O(W×H) BoxBlur、MMCQ 主色与 BT.709 自动对比度
-│       ├── src/layout/      # 7 套排版引擎、九宫格切图与 Canvas 显存安全护栏
-│       ├── src/render/      # 画廊/分栏/富文本渲染、Display P3、渐进降采样与单次合片
-│       ├── src/presets/     # 20 款内置预设与 validatePresetJson
-│       └── tests/           # Vitest 单元测试套件（89 项核心测试通过）
+│       ├── src/layout/      # 8 套排版引擎（含自由画布）、九宫格切图与显存安全护栏
+│       ├── src/render/      # 画廊/自由画布/印章渲染、Display P3、渐进降采样与单次合片
+│       ├── src/presets/     # 22 款内置预设、validatePresetJson 与 lz-string 分享编解码
+│       └── tests/           # Vitest 单元测试套件（108 项核心测试通过）
 ├── apps/
 │   ├── web/                 # @silverfix/web — React 19 + Vite 6 暗房工作台、Worker 与 PWA
 │   │   └── public/logos/    # 44 枚画布安全深/浅双色 SVG 品牌徽标（22 品牌）
@@ -292,7 +321,7 @@ VITE_BASE_PATH=/silverfix/ pnpm --filter @silverfix/web build
 - [x] **M6**：7 大画廊级装裱引擎、20 款精选预设、`palette-gradient`、确定性胶片颗粒、MMCQ 色卡编辑器与渐进锐化
 - [x] **M7**：懒加载 Ultra HDR Gain Map 保留、零 WASM RAW 预览与 HEIC 导入、九宫格 ZIP 切图与离线 274 城 GPS `{Location}` 地名
 - [x] **M8**：构建分包优化（`609 kB → 310 kB`）、新增 6 大品牌矢量徽标（**22 品牌 / 44 SVGs**）与画廊级双主题 GitHub 主页重构（[M8–M10 看板](./docs/tickets/M8-M10.md)）
-- [ ] **M9**：**Web v3.0 创意工作室**——自由拖拽画布、3D LUT `.cube` 调色、预设分享短链 / 二维码、个人印章落款、剪贴板粘贴与快捷键体系
+- [x] **M9**：**Web v3.0 创意工作室**——自由拖拽画布（磁吸参考线与 4 类图层）、3D LUT `.cube` 调色（6 款内置胶片风格与 IndexedDB 导入）、传统中文印章落款、预设分享短链 / 二维码、剪贴板粘贴 / 复制成片、40 步撤销重做与 `tinykeys` 快捷键体系（[M8–M10 看板](./docs/tickets/M8-M10.md)）
 - [ ] **M10（Phase 2）**：**Tauri v2 原生桌面端**——复用 `apps/web` 构建产物推出轻量跨平台桌面版（支持系统目录监听与 RAW/DNG 色彩工作流）
 
 ---

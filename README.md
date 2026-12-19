@@ -13,7 +13,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-C9A87C?style=flat-square)](./LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25_Client--Side-2EA043?style=flat-square)](#why-silverfix)
 [![Brands](https://img.shields.io/badge/Brands-22_%C2%B7_44_SVGs-3D6B99?style=flat-square)](#brands)
-[![Tests](https://img.shields.io/badge/Tests-89_Specs_Passing-2EA043?style=flat-square)](#technical-reference)
+[![Presets](https://img.shields.io/badge/Presets-22_%C2%B7_8_Engines-8C6A4A?style=flat-square)](#showcase)
+[![Tests](https://img.shields.io/badge/Tests-108_Specs_Passing-2EA043?style=flat-square)](#technical-reference)
 [![GitHub Stars](https://img.shields.io/github/stars/fabioLiang/silverfix?style=social)](https://github.com/fabioLiang/silverfix)
 
 <p>
@@ -74,8 +75,8 @@ Switch effortlessly between **18% matte gray darkroom** and **archival paper lig
 
 | | | |
 | :--- | :--- | :--- |
-| **🔒 Zero-Upload Privacy**<br />All EXIF parsing, blur computation, typography, and Canvas compositing run strictly inside your browser via Web Workers &amp; IndexedDB. Photos never leave your device. | **🎞️ Lossless EXIF / ICC &amp; Ultra HDR**<br />Single-pass Canvas encoding with pure-TS binary `APP1` (EXIF, `Orientation=1` reset, optional GPS strip) &amp; `APP2` (ICC) re-injection, Display P3 wide gamut, and Ultra HDR Gain Map preservation. | **🖼️ 7 Frame Engines &amp; 20 Presets**<br />From classic blur mats and Leica/Xiaomi split bars to MMCQ dominant color palettes, 35mm film strips, Polaroid, gallery hairlines, Liquid Glass, and corner minimalism. |
-| **🏷️ 22 Brands · 44 Vector SVGs**<br />Matched light &amp; dark canvas-safe SVG wordmarks for 22 camera, lens, drone, action-cam, and smartphone brands — plus local custom SVG/PNG logo uploads saved in IndexedDB. | **📦 Batch ZIP / Folder &amp; 9-Grid**<br />Import folders, PKZIP archives, HEIC, or fast zero-WASM RAW previews (`.CR3`/`.NEF`/`.ARW`/`.RAF`/`.DNG`). Export full-res batches via PKZIP, direct disk write, or 3×3 social slicer. | **🌐 Offline PWA &amp; Bilingual UI**<br />Installable offline-first Progressive Web App with instant `EN / 中文` switching, offline 274-city GPS `{Location}` resolver, dual CJK/Latin font pairing, and per-photo style memory. |
+| **🔒 Zero-Upload Privacy**<br />All EXIF parsing, blur computation, typography, and Canvas compositing run strictly inside your browser via Web Workers &amp; IndexedDB. Photos never leave your device. | **🎞️ Lossless EXIF / ICC &amp; 3D LUT**<br />Single-pass Canvas encoding with pure-TS binary `APP1` (EXIF, `Orientation=1` reset, optional GPS strip) &amp; `APP2` (ICC) re-injection, Display P3, Ultra HDR preservation, and `.cube` 3D LUT film grading. | **🖼️ 8 Frame Engines &amp; 22 Presets**<br />Classic blur mats, Leica/Xiaomi split bars, MMCQ palettes, 35mm film strips, Polaroid, Liquid Glass, corner minimalism, plus the **Freeform Drag Canvas** and Chinese seal stamps. |
+| **🏷️ 22 Brands · 44 Vector SVGs**<br />Matched light &amp; dark canvas-safe SVG wordmarks for 22 camera, lens, drone, action-cam, and smartphone brands — plus local custom SVG/PNG logo uploads saved in IndexedDB. | **📦 Batch ZIP / Paste &amp; 9-Grid**<br />Paste via `Ctrl/Cmd+V`, drop folders, PKZIP archives, HEIC, or fast zero-WASM RAW previews. Export full-res batches via PKZIP, direct disk write, one-click **Copy Image**, or 3×3 social slicer. | **🌐 Offline PWA, QR Share &amp; Shortcuts**<br />Installable offline-first PWA with `EN / 中文` switching, offline 274-city GPS `{Location}`, zero-backend URL/QR preset sharing, 40-step Undo/Redo, and darkroom keyboard shortcuts. |
 
 ---
 
@@ -122,7 +123,24 @@ Real full-pipeline renders exported directly from SilverFix's built-in sample ph
   </tr>
 </table>
 
-<sub>Plus <strong>Corner Minimal</strong> — 7 layout engines and 20 curated presets in total, all customizable and exportable as validated <code>.silverfix.json</code> files.</sub>
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./docs/assets/showcase-v3-lut-seal.jpg" alt="3D LUT Portra 400 and Chinese 朱文 seal stamp rendered with Sony α7M4" width="100%" /><br />
+      <strong>3D LUT Film + Chinese Seal</strong><br />
+      <sub><code>Portra 400</code> <code>.cube</code> simulation paired with a traditional red 朱文 stamp (<code>银盐</code>)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./docs/assets/showcase-v3-freeform.jpg" alt="Freeform Drag Editorial Canvas rendered with Sony logo, EXIF metadata, and 朱文 seal" width="100%" /><br />
+      <strong>Freeform Drag Editorial Canvas</strong><br />
+      <sub>Magnetic snap guides, movable logo/EXIF layers &amp; 朱文 seal (<code>银盐手作</code>)</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+<sub>Plus <strong>Corner Minimal</strong> — 8 layout engines and 22 curated presets in total, all customizable, shareable via URL/QR, and exportable as validated <code>.silverfix.json</code> files.</sub>
 
 ---
 
@@ -146,7 +164,17 @@ Every built-in brand ships paired **dark** and **light** canvas-safe vector SVGs
 
 ## Recent Updates
 
-### v2.1 *(Latest)*
+### v3.0 *(Latest)*
+- **Release Date**: `2026-12-19`
+- **What's New**:
+  - **Freeform Drag Canvas &amp; 22 Presets**: New interactive `FreeformOverlay` canvas editor with magnetic snap guides, corner scale handles, arrow-key nudging, and 4 movable layer kinds (**text**, **brand logo**, **palette strip**, **seal**) — plus 2 new freeform presets (**8 engines / 22 curated presets**).
+  - **3D LUT `.cube` Film Simulation**: Pure-TS trilinear-interpolated `.cube` LUT grading engine with **6 built-in film looks** (including `Portra 400`) and IndexedDB persistence for user-imported `.cube` files.
+  - **Traditional Chinese Seal Stamp**: Vector-crisp red chop renderer supporting `zhuwen` (**朱文**) and `baiwen` (**白文**) styles with 1–4 character vertical right-to-left layout.
+  - **Zero-Backend Preset Share Links &amp; Offline QR**: Compress and share any preset through URL hash payloads (`lz-string`) and lazy-loaded offline QR codes (`qrcode`), round-tripped through `validatePresetJson`.
+  - **Darkroom Productivity &amp; History**: Clipboard paste-to-import (`Ctrl/Cmd+V`), one-click **Copy Image**, **40-step Undo/Redo** history, and `tinykeys` keyboard shortcuts (including hold `Space` to compare and `?` cheat sheet).
+  - **Quality Gates**: **108/108** core unit specs passing and **418/418** aligned bilingual i18n keys.
+
+### v2.1
 - **Release Date**: `2026-12-19`
 - **What's New**:
   - **Build &amp; Bundle Optimization**: Added Rollup manual chunk splitting, reducing the main app chunk from `609 kB` down to `310 kB` with **zero Vite build warnings**.
@@ -189,10 +217,10 @@ flowchart TD
     CORE["@silverfix/core<br/>(Framework-free Pure TypeScript Kernel)"]
     EXIF["1. EXIF / RAW / ICC / Ultra HDR<br/>(exifr · Lossless Binary Injector)"]
     BLUR["2. Backdrop Engine<br/>(3-Pass BoxBlur · MMCQ · BT.709)"]
-    GEO["3. 7 Layout Engines<br/>(+ Canvas Memory Safety Guard)"]
-    COMP["4. Single-Pass Compositor<br/>(Display P3 / sRGB · Unsharp Mask)"]
+    GEO["3. 8 Layout Engines<br/>(incl. Freeform + Safety Guard)"]
+    COMP["4. Single-Pass Compositor<br/>(Display P3 · 3D LUT · Seal · Unsharp Mask)"]
     ENC["5. Final Encoder<br/>(JPEG / PNG / WebP Blob)"]
-    OUT["Export Adapters<br/>Single File · Pure-TS PKZIP · FS Access · 9-Grid Slicer"]
+    OUT["Export Adapters<br/>Single File · Copy Image · Pure-TS PKZIP · FS Access · 9-Grid"]
 
     UI <--> IDB
     UI --> PW
@@ -221,11 +249,12 @@ silverfix/
 │   └── core/                # @silverfix/core — Framework-free TS EXIF & Canvas engine
 │       ├── src/types/       # Frozen shared contracts & preset schema (v1 | v2)
 │       ├── src/exif/        # exifr parser, brand registry (22), lossless EXIF/ICC/Ultra HDR, RAW & offline GPS
+│       ├── src/color/       # 3D LUT (.cube) trilinear engine & 6 built-in film looks
 │       ├── src/blur/        # 3-pass O(W×H) BoxBlur, MMCQ palette & BT.709 auto-contrast helpers
-│       ├── src/layout/      # 7 layout engines, grid slicer & Canvas memory safety guards
-│       ├── src/render/      # Editorial/split-bar/rich renderers, Display P3, resample & compositor
-│       ├── src/presets/     # 20 built-in presets & validatePresetJson
-│       └── tests/           # Vitest unit suites (89 passing specs)
+│       ├── src/layout/      # 8 layout engines (incl. freeform), grid slicer & safety guards
+│       ├── src/render/      # Editorial/freeform/seal renderers, Display P3, resample & compositor
+│       ├── src/presets/     # 22 built-in presets, validatePresetJson & lz-string share codec
+│       └── tests/           # Vitest unit suites (108 passing specs)
 ├── apps/
 │   ├── web/                 # @silverfix/web — React 19 + Vite 6 darkroom UI, Workers & PWA
 │   │   └── public/logos/    # 44 canvas-safe dark/light SVG brand logos (22 brands)
@@ -292,7 +321,7 @@ VITE_BASE_PATH=/silverfix/ pnpm --filter @silverfix/web build
 - [x] **M6**: 7 editorial frame engines, 20 curated presets, `palette-gradient`, deterministic film grain, MMCQ swatch editor & progressive sharpness
 - [x] **M7**: Lazy-loaded Ultra HDR Gain Map preservation, zero-WASM RAW previews & HEIC ingest, 9-grid ZIP slicer & offline 274-city GPS `{Location}` labels
 - [x] **M8**: Bundle chunk splitting (`609 kB → 310 kB`), 6 new brand vector sets (**22 brands / 44 SVGs**), and gallery-grade dual-theme GitHub homepage overhaul ([M8–M10 Ledger](./docs/tickets/M8-M10.md))
-- [ ] **M9**: **Web v3.0 Creative Studio** — Freeform drag canvas, 3D LUT `.cube` grading, shareable URL/QR preset links, personal seal stamp, clipboard paste & keyboard shortcuts
+- [x] **M9**: **Web v3.0 Creative Studio** — Freeform drag canvas (snap guides, 4 layer kinds), 3D LUT `.cube` grading (6 film looks + IndexedDB), traditional Chinese seal stamp, URL/QR preset share links, clipboard paste / Copy Image, 40-step Undo/Redo & `tinykeys` shortcuts ([M8–M10 Ledger](./docs/tickets/M8-M10.md))
 - [ ] **M10 (Phase 2)**: **Tauri v2 Native Desktop** — Lightweight cross-platform app reusing `apps/web` build artifacts with native file watching & raw DNG/ICC workflows
 
 ---

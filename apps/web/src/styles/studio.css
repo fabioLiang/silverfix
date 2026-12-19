@@ -807,6 +807,8 @@ button {
 }
 
 .sf-preset-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -818,6 +820,11 @@ button {
   color: var(--sf-text-secondary);
   transition: border-color 100ms ease, background-color 100ms ease, color 100ms ease;
   min-width: 0;
+}
+
+.sf-preset-card:has(.sf-preset-layout-badge) {
+  padding-top: 13px;
+  padding-bottom: 5px;
 }
 
 .sf-preset-card:hover {
@@ -2383,3 +2390,530 @@ button {
     width: 100%;
   }
 }
+
+/* =========================================================================
+   SilverFix v3.0 (M9) — Freeform, LUT, Seal, Share QR, Shortcuts, Clipboard
+   ========================================================================= */
+
+/* Freeform preset card swatch & badge */
+.sf-swatch-freeform {
+  display: block;
+  border: 1px solid var(--sf-border-strong);
+}
+
+.sf-swatch-freeform-photo {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  right: 4px;
+  bottom: 6px;
+  background-color: var(--sf-bg-canvas);
+  opacity: 0.72;
+}
+
+.sf-swatch-freeform-seal {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 4px;
+  height: 4px;
+  background-color: #c23b2b;
+  border-radius: 0.5px;
+}
+
+.sf-preset-layout-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 1;
+  padding: 0 3px;
+  font-family: var(--sf-font-mono);
+  font-size: 7.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  color: var(--sf-accent-text);
+  background-color: var(--sf-accent-bg);
+  border-radius: var(--sf-radius-xs);
+  pointer-events: none;
+}
+
+.sf-preset-card[data-active="true"] .sf-preset-layout-badge {
+  color: var(--sf-accent-bg);
+  background-color: var(--sf-accent-text);
+}
+
+/* Hold-Space compare badge */
+.sf-hold-compare-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.sf-hold-compare-badge {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 6;
+}
+
+/* Freeform interactive drag overlay */
+.sf-freeform-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
+
+.sf-snap-guide {
+  position: absolute;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.sf-snap-guide-v {
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--sf-status-warn);
+  transform: translateX(-0.5px);
+}
+
+.sf-snap-guide-h {
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px dashed var(--sf-status-warn);
+  transform: translateY(-0.5px);
+}
+
+.sf-freeform-box {
+  position: absolute;
+  border: 1px dashed transparent;
+  border-radius: var(--sf-radius-xs);
+  cursor: move;
+  z-index: 7;
+  transition: border-color 100ms ease, background-color 100ms ease;
+}
+
+.sf-freeform-box:hover {
+  border-color: var(--sf-text-muted);
+  background-color: rgba(128, 128, 128, 0.08);
+}
+
+.sf-freeform-box[data-selected="true"] {
+  border: 1.5px solid var(--sf-status-warn);
+  background-color: rgba(229, 160, 75, 0.08);
+  z-index: 8;
+}
+
+.sf-freeform-tag {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 4px);
+  padding: 1px 5px;
+  font-family: var(--sf-font-mono);
+  font-size: 9.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--sf-text-primary);
+  background-color: var(--sf-hud-bg);
+  border: 1px solid var(--sf-border-strong);
+  border-radius: var(--sf-radius-xs);
+  pointer-events: none;
+}
+
+.sf-freeform-scale-handle {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  background-color: var(--sf-accent-bg);
+  border: 1.5px solid var(--sf-accent-text);
+  border-radius: 2px;
+  cursor: nwse-resize;
+  z-index: 9;
+}
+
+.sf-freeform-toolbar {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  max-width: calc(100% - 12px);
+  overflow-x: auto;
+  background-color: var(--sf-hud-bg);
+  border: 1px solid var(--sf-border-strong);
+  border-radius: var(--sf-radius-md);
+  box-shadow: var(--sf-shadow-elevated);
+  z-index: 10;
+}
+
+.sf-freeform-tool-btn {
+  height: 24px;
+  padding: 0 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--sf-radius-xs);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--sf-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sf-freeform-tool-btn:hover {
+  background-color: var(--sf-bg-hover);
+  border-color: var(--sf-border);
+}
+
+.sf-freeform-tool-icon {
+  width: 24px;
+  padding: 0;
+}
+
+.sf-freeform-tool-danger:hover {
+  color: var(--sf-status-error);
+}
+
+.sf-freeform-tool-sep {
+  width: 1px;
+  height: 14px;
+  background-color: var(--sf-border-strong);
+  margin: 0 2px;
+}
+
+/* Freeform inspector controls */
+.sf-ff-add-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.sf-ff-layer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sf-ff-layer-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px;
+  background-color: var(--sf-bg-input);
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius-xs);
+  min-width: 0;
+}
+
+.sf-ff-layer-item[data-active="true"] {
+  border-color: var(--sf-accent-bg);
+  background-color: var(--sf-bg-elevated);
+}
+
+.sf-ff-layer-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  background: transparent;
+  border: none;
+  color: var(--sf-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sf-ff-layer-kind {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sf-ff-layer-preview {
+  font-family: var(--sf-font-mono);
+  font-size: 10px;
+  color: var(--sf-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sf-ff-layer-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  background-color: var(--sf-bg-input);
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius-sm);
+}
+
+/* 3D LUT Film Simulation Panel */
+.sf-lut-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.sf-lut-chip {
+  height: 28px;
+  padding: 0 7px;
+  background-color: var(--sf-bg-input);
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius-xs);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--sf-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 100ms ease, background-color 100ms ease, color 100ms ease;
+}
+
+.sf-lut-chip:hover {
+  background-color: var(--sf-bg-hover);
+  color: var(--sf-text-primary);
+}
+
+.sf-lut-chip[data-active="true"] {
+  background-color: var(--sf-accent-bg);
+  border-color: var(--sf-accent-bg);
+  color: var(--sf-accent-text);
+  font-weight: 600;
+}
+
+.sf-lut-chip[data-selected="true"]:not([data-active="true"]) {
+  border-color: var(--sf-border-strong);
+  color: var(--sf-text-primary);
+}
+
+.sf-custom-lut-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sf-custom-lut-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px;
+  background-color: var(--sf-bg-input);
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius-xs);
+  min-width: 0;
+}
+
+.sf-custom-lut-item[data-active="true"] {
+  border-color: var(--sf-accent-bg);
+  background-color: var(--sf-bg-elevated);
+}
+
+.sf-custom-lut-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 4px;
+  background: transparent;
+  border: none;
+  color: var(--sf-text-primary);
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* Export Bar CTA + Copy Image row */
+.sf-export-cta-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+}
+
+.sf-export-copy-btn {
+  height: 34px;
+  padding: 0 10px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Share Preset QR Modal */
+.sf-share-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sf-share-qr-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 204px;
+  padding: 12px;
+  background-color: var(--sf-bg-input);
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius-sm);
+}
+
+.sf-share-qr-img {
+  display: block;
+  width: 180px;
+  height: 180px;
+  border-radius: var(--sf-radius-xs);
+  background-color: #ffffff;
+}
+
+.sf-share-link-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sf-share-link-row .sf-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Keyboard Shortcuts Modal */
+.sf-shortcuts-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sf-shortcuts-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sf-shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius-sm);
+  overflow: hidden;
+}
+
+.sf-shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  background-color: var(--sf-bg-input);
+  border-bottom: 1px solid var(--sf-border-subtle);
+}
+
+.sf-shortcut-row:last-child {
+  border-bottom: none;
+}
+
+.sf-shortcut-desc {
+  font-size: 12px;
+  color: var(--sf-text-primary);
+}
+
+.sf-shortcut-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.sf-shortcut-key-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.sf-shortcut-plus {
+  font-size: 10px;
+  color: var(--sf-text-muted);
+}
+
+.sf-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--sf-text-primary);
+  background-color: var(--sf-bg-elevated);
+  border: 1px solid var(--sf-border-strong);
+  border-radius: var(--sf-radius-xs);
+}
+
+/* Toast action button (e.g. Undo shared preset) */
+.sf-toast-action-btn {
+  height: 20px;
+  padding: 0 7px;
+  margin-left: 4px;
+  background-color: var(--sf-bg-elevated);
+  border: 1px solid var(--sf-border-strong);
+  border-radius: var(--sf-radius-xs);
+  color: var(--sf-text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sf-toast-action-btn:hover {
+  background-color: var(--sf-bg-hover);
+}
+
+@media (max-width: 640px) {
+  .sf-export-cta-row {
+    flex-wrap: wrap;
+  }
+
+  .sf-export-copy-btn {
+    flex: 1 1 auto;
+  }
+
+  .sf-share-link-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sf-freeform-toolbar {
+    top: 6px;
+    padding: 2px;
+  }
+
+  .sf-freeform-tool-btn {
+    height: 22px;
+    padding: 0 5px;
+    font-size: 10px;
+  }
+}
+

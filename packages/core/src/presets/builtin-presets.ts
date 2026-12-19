@@ -156,6 +156,21 @@ function buildPresetConfig(
   if (overrides.cornerMinimal !== undefined) {
     config.cornerMinimal = { ...overrides.cornerMinimal }
   }
+  if (overrides.freeform !== undefined) {
+    config.freeform = {
+      backgroundPaddingPercent: overrides.freeform.backgroundPaddingPercent,
+      layers: overrides.freeform.layers.map((layer) => ({
+        ...layer,
+        ...(layer.font ? { font: { ...layer.font } } : {}),
+      })),
+    }
+  }
+  if (overrides.lut !== undefined) {
+    config.lut = { ...overrides.lut }
+  }
+  if (overrides.seal !== undefined) {
+    config.seal = { ...overrides.seal }
+  }
 
   return config
 }
@@ -788,6 +803,136 @@ export const BUILTIN_PRESETS: WatermarkPreset[] = [
         primaryTemplate: '{Model}',
         secondaryTemplate: '{FocalLengthIn35mmFormat}mm f/{FNumber} {ExposureTime}s ISO{ISO}',
         marginPercent: 4,
+      },
+    }),
+  },
+
+  // =========================================================================
+  // Freeform Canvas (2 v3.0 presets — Editorial category)
+  // =========================================================================
+  {
+    id: 'freeform-editorial',
+    schemaVersion: 3,
+    name: '画廊自由排版 · 朱文印',
+    nameEn: 'Freeform Editorial Seal',
+    description: '宽幅留白画廊衬纸，左上角品牌徽标、底部居中相机参数与右下角朱文方印自由组合。',
+    descriptionEn:
+      'Gallery mat with top-left brand emblem, centered bottom camera text, and a bottom-right zhuwen vermilion seal.',
+    isBuiltin: true,
+    category: 'editorial',
+    config: buildPresetConfig({
+      layoutMode: 'freeform',
+      backgroundMode: 'solid',
+      solidColor: '#F6F3EC',
+      bgBlur: 0,
+      mainImageWidthRate: 86,
+      minTopBottomMargin: 0,
+      radiusEnabled: false,
+      radius: 0,
+      shadowEnabled: true,
+      shadow: 24,
+      primaryColor: '#1C1917',
+      secondaryColor: '#57534E',
+      freeform: {
+        backgroundPaddingPercent: 10,
+        layers: [
+          {
+            id: 'ff-logo-tl',
+            kind: 'brand-logo',
+            xPercent: 12,
+            yPercent: 4.5,
+            scale: 0.9,
+            opacity: 0.9,
+          },
+          {
+            id: 'ff-text-bottom',
+            kind: 'text',
+            xPercent: 50,
+            yPercent: 95.5,
+            scale: 1.0,
+            opacity: 0.92,
+            template: '{Model} · {FocalLengthIn35mmFormat}mm f/{FNumber} {ExposureTime}s ISO{ISO}',
+            font: {
+              sizePercent: 2.3,
+              bold: false,
+              italic: false,
+              color: '#1C1917',
+              caseTransform: 'uppercase',
+            },
+          },
+          {
+            id: 'ff-seal-br',
+            kind: 'seal',
+            xPercent: 92,
+            yPercent: 94.5,
+            scale: 0.85,
+            opacity: 0.92,
+            sealText: '银盐手作',
+            sealStyle: 'zhuwen',
+          },
+        ],
+      },
+    }),
+  },
+  {
+    id: 'freeform-minimal-chop',
+    schemaVersion: 3,
+    name: '极简暗框 · 色卡印章',
+    nameEn: 'Freeform Minimal Chop',
+    description: '深色细边暗框搭配右下角品牌徽标、MMCQ 主色卡带与左下角白字参数落款。',
+    descriptionEn:
+      'Thin dark gallery frame pairing a bottom-right brand logo, MMCQ palette strip, and crisp bottom-left white EXIF text.',
+    isBuiltin: true,
+    category: 'editorial',
+    config: buildPresetConfig({
+      layoutMode: 'freeform',
+      backgroundMode: 'solid',
+      solidColor: '#111113',
+      bgBlur: 0,
+      mainImageWidthRate: 94,
+      minTopBottomMargin: 0,
+      radiusEnabled: false,
+      radius: 0,
+      shadowEnabled: false,
+      shadow: 0,
+      primaryColor: '#F4F4F5',
+      secondaryColor: '#A1A1AA',
+      freeform: {
+        backgroundPaddingPercent: 4,
+        layers: [
+          {
+            id: 'ff-exif-bl',
+            kind: 'text',
+            xPercent: 22,
+            yPercent: 92,
+            scale: 0.95,
+            opacity: 0.94,
+            template: '{Model}  {FocalLengthIn35mmFormat}mm f/{FNumber} ISO{ISO}',
+            font: {
+              sizePercent: 2.2,
+              bold: true,
+              italic: false,
+              color: '#FFFFFF',
+              caseTransform: 'default',
+            },
+          },
+          {
+            id: 'ff-palette-br',
+            kind: 'palette-strip',
+            xPercent: 78,
+            yPercent: 92,
+            scale: 0.85,
+            opacity: 0.92,
+          },
+          {
+            id: 'ff-logo-br',
+            kind: 'brand-logo',
+            xPercent: 92,
+            yPercent: 92,
+            scale: 0.82,
+            opacity: 0.95,
+          },
+        ],
       },
     }),
   },

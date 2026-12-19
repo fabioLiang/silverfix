@@ -5,12 +5,12 @@ import {
   useState,
   type ChangeEvent,
   type PointerEvent as ReactPointerEvent,
-  type WheelEvent,
 } from 'react'
 import { t } from '../i18n'
 import { PreviewRenderBridge } from '../services/render-bridge'
 import { selectActiveConfig, studioStore, useStudioStore } from '../store/useStudioStore'
 import type { PreviewRenderOutput } from '../types/studio'
+import { FreeformOverlay } from './FreeformOverlay'
 import { CurtainGripIcon, ImageIcon, UploadIcon } from './Icons'
 
 interface LiveCanvasViewportProps {
@@ -34,6 +34,7 @@ export function LiveCanvasViewport({
   const zoom = useStudioStore((s) => s.zoom)
   const compareMode = useStudioStore((s) => s.compareMode)
   const compareSplit = useStudioStore((s) => s.compareSplit)
+  const holdCompare = useStudioStore((s) => s.holdCompare)
   const customFonts = useStudioStore((s) => s.customFonts)
 
   const selectedPhoto = useMemo(
@@ -45,12 +46,17 @@ export function LiveCanvasViewport({
 
   const bridgeRef = useRef<PreviewRenderBridge | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const viewportRef = useRef<HTMLElement | null>(null)
   const viewportAreaRef = useRef<HTMLDivElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
   const initialReportedRef = useRef(false)
   const previewUrlRef = useRef<string | null>(null)
 
   const [preview, setPreview] = useState<PreviewRenderOutput | null>(null)
+  const previewRef = useRef<PreviewRenderOutput | null>(null)
+  previewRef.current = preview
+  const zoomRef = useRef(zoom)
+  zoomRef.current = zoom
   const [rendering, setRendering] = useState(false)
   const [renderError, setRenderError] = useState<string | null>(null)
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
@@ -175,35 +181,52 @@ export function LiveCanvasViewport({
     e.target.value = ''
   }
 
-  const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
-    if (!selectedPhoto || !preview) {
+  // Attach non-passive wheel listener so preventDefault works cleanly in React 19
+  useEffect(() => {
+    const el = viewportRef.current
+    if (!el) {
       return
     }
-    e.preventDefault()
-
-    let currentScale: number
-    if (zoom === 'fit') {
-      const stageEl = stageRef.current
-      if (stageEl && preview.width > 0) {
-        const rect = stageEl.getBoundingClientRect()
-        currentScale = Math.max(0.1, rect.width / preview.width)
-      } else {
-        currentScale = 1
+    const handleNativeWheel = (e: globalThis.WheelEvent) => {
+      const currentPreview = previewRef.current
+      if (!selectedPhotoRef.current || !currentPreview) {
+        return
       }
-    } else {
-      currentScale = zoom
-    }
+      e.preventDefault()
 
-    const factor = e.deltaY < 0 ? 1.12 : 0.89
-    const nextZoom = Math.max(0.15, Math.min(4, currentScale * factor))
-    studioStore.setZoom(nextZoom)
-  }
+      const currentZoom = zoomRef.current
+      let currentScale: number
+      if (currentZoom === 'fit') {
+        const stageEl = stageRef.current
+        if (stageEl && currentPreview.width > 0) {
+          const rect = stageEl.getBoundingClientRect()
+          currentScale = Math.max(0.1, rect.width / currentPreview.width)
+        } else {
+          currentScale = 1
+        }
+      } else {
+        currentScale = currentZoom
+      }
+
+      const factor = e.deltaY < 0 ? 1.12 : 0.89
+      const nextZoom = Math.max(0.15, Math.min(4, currentScale * factor))
+      studioStore.setZoom(nextZoom)
+    }
+    el.addEventListener('wheel', handleNativeWheel, { passive: false })
+    return () => {
+      el.removeEventListener('wheel', handleNativeWheel)
+    }
+  }, [])
 
   const handlePanPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (zoom === 'fit' || e.button !== 0) {
       return
     }
-    if ((e.target as HTMLElement).closest('.sf-curtain-divider')) {
+    if (
+      (e.target as HTMLElement).closest(
+        '.sf-curtain-divider, .sf-freeform-box, .sf-freeform-toolbar',
+      )
+    ) {
       return
     }
     e.preventDefault()
@@ -288,9 +311,9 @@ export function LiveCanvasViewport({
 
   return (
     <main
+      ref={viewportRef}
       className="sf-viewport"
       aria-label="Live preview viewport"
-      onWheel={handleWheel}
       onPointerDown={handlePanPointerDown}
       style={{ cursor: zoom !== 'fit' ? (draggingPan ? 'grabbing' : 'grab') : 'default' }}
     >
@@ -331,7 +354,24 @@ export function LiveCanvasViewport({
         <>
           <div ref={viewportAreaRef} className="sf-viewport-canvas-area">
             <div ref={stageRef} className="sf-viewport-stage" style={stageStyle}>
-              {compareMode && preview ? (
+              {holdCompare ? (
+                <div className="sf-hold-compare-wrap">
+                  <img
+                    src={selectedPhoto.objectUrl}
+                    alt={`${selectedPhoto.fileName} original`}
+                    className={`sf-viewport-img${zoom === 'fit' ? ' sf-viewport-img-fit' : ''}`}
+                    style={
+                      zoom !== 'fit'
+                        ? { width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none' }
+                        : undefined
+                    }
+                    draggable={false}
+                  />
+                  <span className="sf-curtain-badge sf-hold-compare-badge">
+                    {t(locale, 'viewport.compareHold')}
+                  </span>
+                </div>
+              ) : compareMode && preview ? (
                 <div className="sf-curtain-container">
                   <img
                     src={preview.blobUrl}
@@ -386,17 +426,22 @@ export function LiveCanvasViewport({
                 </div>
               ) : (
                 displaySrc && (
-                  <img
-                    src={displaySrc}
-                    alt={selectedPhoto.fileName}
-                    className={`sf-viewport-img${zoom === 'fit' ? ' sf-viewport-img-fit' : ''}`}
-                    style={
-                      zoom !== 'fit'
-                        ? { width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none' }
-                        : undefined
-                    }
-                    draggable={false}
-                  />
+                  <>
+                    <img
+                      src={displaySrc}
+                      alt={selectedPhoto.fileName}
+                      className={`sf-viewport-img${zoom === 'fit' ? ' sf-viewport-img-fit' : ''}`}
+                      style={
+                        zoom !== 'fit'
+                          ? { width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none' }
+                          : undefined
+                      }
+                      draggable={false}
+                    />
+                    {config.layoutMode === 'freeform' && preview && (
+                      <FreeformOverlay previewWidth={preview.width} previewHeight={preview.height} />
+                    )}
+                  </>
                 )
               )}
             </div>

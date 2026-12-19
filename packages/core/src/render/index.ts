@@ -42,6 +42,19 @@ export {
 } from './editorial-renderers'
 
 export {
+  type DrawSealStampOptions,
+  type SealOverlayParams,
+  drawSealStamp,
+  drawSealOverlay,
+} from './seal-renderer'
+
+export {
+  type FreeformLayersParams,
+  DEFAULT_FREEFORM_OPTIONS,
+  renderFreeformLayers,
+} from './freeform-renderer'
+
+export {
   createDefaultCanvasFactory,
   createDefaultAssetLoader,
   renderWatermark,
