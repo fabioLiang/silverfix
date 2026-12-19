@@ -264,6 +264,24 @@ function normalizeModel(
     return model.replace(/\s+/g, ' ').trim()
   }
 
+  if (options.stripBrandFromModel && brandKey) {
+    const prefixPatterns: Record<string, RegExp> = {
+      huawei: /^huawei\s+/i,
+      insta360: /^insta360\s+/i,
+      zeiss: /^(?:carl\s+)?zeiss\s+/i,
+      samsung: /^samsung\s+/i,
+      gopro: /^gopro\s+/i,
+      kodak: /^(?:eastman\s+)?kodak\s+/i,
+    }
+    const prefix = prefixPatterns[brandKey]
+    if (prefix) {
+      const stripped = model.replace(prefix, '').trim()
+      if (stripped) {
+        model = stripped
+      }
+    }
+  }
+
   return model
 }
 

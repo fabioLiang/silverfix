@@ -7,4 +7,25 @@ export default defineConfig({
   worker: {
     format: 'es',
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/')
+          if (normalized.includes('/node_modules/')) {
+            if (
+              normalized.includes('/react/') ||
+              normalized.includes('/react-dom/') ||
+              normalized.includes('/scheduler/')
+            ) {
+              return 'vendor-react'
+            }
+            if (normalized.includes('/exifr/')) {
+              return 'vendor-exif'
+            }
+          }
+        },
+      },
+    },
+  },
 })

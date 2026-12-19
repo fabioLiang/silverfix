@@ -103,6 +103,7 @@ silverfix/
 - Original inspiration [`ggchivalrous/yiyin`](https://github.com/ggchivalrous/yiyin) is licensed under **GNU GPLv3**.
 - SilverFix is licensed under **MIT**: all source code is independently written from scratch without copying GPLv3 code, and all third-party libraries (including v2.0 decoders) MUST be MIT / Apache-2.0 / BSD compatible (zero GPL/AGPL contamination); keep credit to `ggchivalrous/yiyin` in `README.md`.
 - Built-in fonts and SVG brand assets must remain strictly open-source / commercially safe (or user-supplied locally at runtime into IndexedDB).
+- **Reuse-First Engineering Principle**: Prefer mature, actively maintained MIT / Apache-2.0 / BSD / CC0 libraries over hand-rolling complex algorithms, parsers, or UI primitives from scratch; keep custom glue code minimal and well-tested.
 
 ---
 

@@ -90,10 +90,16 @@ describe('BRAND_REGISTRY & resolveBrandInfo', () => {
     'xiaomi',
     'vivo',
     'oppo',
+    'huawei',
+    'insta360',
+    'zeiss',
+    'samsung',
+    'gopro',
+    'kodak',
   ]
 
-  it('contains all 16 brands with subpath-safe relative logo paths', () => {
-    expect(Object.keys(BRAND_REGISTRY)).toHaveLength(16)
+  it('contains all 22 brands with subpath-safe relative logo paths', () => {
+    expect(Object.keys(BRAND_REGISTRY)).toHaveLength(22)
     for (const key of EXPECTED_BRANDS) {
       const brand = BRAND_REGISTRY[key]
       expect(brand).toBeDefined()
@@ -116,6 +122,20 @@ describe('BRAND_REGISTRY & resolveBrandInfo', () => {
     expect(resolveBrandInfo(undefined, 'EOS R5')?.key).toBe('canon')
     expect(resolveBrandInfo('Hasselblad', 'X2D 100C')?.key).toBe('hasselblad')
     expect(resolveBrandInfo('Apple', 'iPhone 16 Pro')?.key).toBe('apple')
+    expect(resolveBrandInfo('HUAWEI', 'Pura 70 Ultra')?.key).toBe('huawei')
+    expect(resolveBrandInfo('XMAGE', 'Mate 60 Pro')?.key).toBe('huawei')
+    expect(resolveBrandInfo('HONOR', 'Magic6 Pro')?.key).toBe('huawei')
+    expect(resolveBrandInfo('Insta360', 'X4')?.key).toBe('insta360')
+    expect(resolveBrandInfo('Arashi Vision', 'Insta360 Ace Pro')?.key).toBe('insta360')
+    expect(resolveBrandInfo('ZEISS', 'ZX1')?.key).toBe('zeiss')
+    expect(resolveBrandInfo('Carl Zeiss', 'ZX1')?.key).toBe('zeiss')
+    expect(resolveBrandInfo('samsung', 'SM-S928B')?.key).toBe('samsung')
+    expect(resolveBrandInfo(undefined, 'SM-S918B')?.key).toBe('samsung')
+    expect(resolveBrandInfo(undefined, 'Galaxy S24 Ultra')?.key).toBe('samsung')
+    expect(resolveBrandInfo('GoPro', 'HERO13 Black')?.key).toBe('gopro')
+    expect(resolveBrandInfo(undefined, 'HERO12 Black')?.key).toBe('gopro')
+    expect(resolveBrandInfo('EASTMAN KODAK COMPANY', 'KODAK PIXPRO AZ528')?.key).toBe('kodak')
+    expect(resolveBrandInfo('Kodak', 'EASYSHARE Z990')?.key).toBe('kodak')
     expect(resolveBrandInfo('Unknown Maker', 'Mystery Cam')).toBeNull()
     expect(resolveBrandInfo(undefined, undefined)).toBeNull()
   })
@@ -244,5 +264,37 @@ describe('normalizeExif', () => {
     const empty = normalizeExif({})
     expect(empty.brandKey).toBeNull()
     expect(empty.normalized).toEqual({})
+  })
+
+  it('deduplicates leading brand prefixes for the 6 new brands without stripping model tokens', () => {
+    expect(normalizeExif({ Make: 'HUAWEI', Model: 'HUAWEI Pura 70 Ultra' }).normalized.Model).toBe(
+      'Pura 70 Ultra',
+    )
+    expect(
+      normalizeExif({ Make: 'HUAWEI', Model: 'HUAWEI Pura 70 Ultra' }, { stripBrandFromModel: false })
+        .normalized.Model,
+    ).toBe('HUAWEI Pura 70 Ultra')
+    expect(normalizeExif({ Make: 'HONOR', Model: 'Magic6 Pro' }).normalized.Model).toBe('Magic6 Pro')
+    expect(
+      normalizeExif({ Make: 'Arashi Vision', Model: 'Insta360 Ace Pro' }).normalized.Model,
+    ).toBe('Ace Pro')
+    expect(normalizeExif({ Make: 'Carl Zeiss', Model: 'Carl Zeiss ZX1' }).normalized.Model).toBe('ZX1')
+    expect(normalizeExif({ Make: 'ZEISS', Model: 'ZX1' }).normalized.Model).toBe('ZX1')
+    expect(normalizeExif({ Make: 'samsung', Model: 'SM-S928B' }).normalized.Model).toBe('SM-S928B')
+    expect(normalizeExif({ Make: 'SAMSUNG', Model: 'SAMSUNG NX1' }).normalized.Model).toBe('NX1')
+    expect(normalizeExif({ Make: 'GoPro', Model: 'GoPro HERO13 Black' }).normalized.Model).toBe(
+      'HERO13 Black',
+    )
+    expect(normalizeExif({ Make: 'GoPro', Model: 'HERO12 Black' }).normalized.Model).toBe(
+      'HERO12 Black',
+    )
+    const kodak = normalizeExif({
+      Make: 'EASTMAN KODAK COMPANY',
+      Model: 'KODAK PIXPRO AZ528',
+    })
+    expect(kodak.brandKey).toBe('kodak')
+    expect(kodak.normalized.Make).toBe('EASTMAN KODAK')
+    expect(kodak.normalized.Model).toBe('PIXPRO AZ528')
+    expect(normalizeExif({ Make: 'HUAWEI', Model: 'HUAWEI' }).normalized.Model).toBe('HUAWEI')
   })
 })

@@ -137,6 +137,32 @@ export const BRAND_REGISTRY: Record<string, BrandInfo> = {
     'oneplus',
     'realme',
   ]),
+  huawei: createBrandInfo('huawei', 'HUAWEI', [
+    'huawei',
+    'xmage',
+    'honor',
+  ]),
+  insta360: createBrandInfo('insta360', 'Insta360', [
+    'insta360',
+    'arashi vision',
+  ]),
+  zeiss: createBrandInfo('zeiss', 'ZEISS', [
+    'zeiss',
+    'carl zeiss',
+  ]),
+  samsung: createBrandInfo('samsung', 'SAMSUNG', [
+    'samsung',
+    'sm-',
+    'galaxy',
+  ]),
+  gopro: createBrandInfo('gopro', 'GoPro', [
+    'gopro',
+    'hero',
+  ]),
+  kodak: createBrandInfo('kodak', 'Kodak', [
+    'kodak',
+    'eastman kodak',
+  ]),
 }
 
 const BRAND_LIST: BrandInfo[] = Object.values(BRAND_REGISTRY)
