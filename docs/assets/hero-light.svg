@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="340" viewBox="0 0 1280 340" fill="none">
+  <defs>
+    <linearGradient id="bg-light" x1="0" y1="0" x2="1280" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7F6F2"/>
+      <stop offset="55%" stop-color="#F3F1EB"/>
+      <stop offset="100%" stop-color="#EFECE5"/>
+    </linearGradient>
+    <radialGradient id="glow-light-center" cx="640" cy="148" r="460" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#EFECE5" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-light-left" cx="120" cy="170" r="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B8894C" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#F7F6F2" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-light-right" cx="1160" cy="170" r="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A749C" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#F7F6F2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mat-stroke" x1="0" y1="0" x2="1280" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#16181D" stop-opacity="0.16"/>
+      <stop offset="50%" stop-color="#16181D" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#16181D" stop-opacity="0.16"/>
+    </linearGradient>
+    <clipPath id="clip-canvas-light">
+      <rect width="1280" height="340" rx="18"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#clip-canvas-light)">
+    <!-- Archival warm paper base -->
+    <rect width="1280" height="340" fill="url(#bg-light)"/>
+    <rect width="1280" height="340" fill="url(#glow-light-center)"/>
+    <rect width="1280" height="340" fill="url(#glow-light-left)"/>
+    <rect width="1280" height="340" fill="url(#glow-light-right)"/>
+
+    <!-- Subtle optical lens aperture rings (left flank) -->
+    <g opacity="0.18" stroke="#1E222A" stroke-width="1">
+      <circle cx="105" cy="170" r="158"/>
+      <circle cx="105" cy="170" r="124" stroke-dasharray="3 6"/>
+      <circle cx="105" cy="170" r="90"/>
+      <circle cx="105" cy="170" r="56" stroke-opacity="0.75"/>
+      <circle cx="105" cy="170" r="24" stroke="#9B6E34" stroke-opacity="0.8"/>
+      <line x1="105" y1="12" x2="105" y2="42" stroke-opacity="0.5"/>
+      <line x1="105" y1="298" x2="105" y2="328" stroke-opacity="0.5"/>
+      <line x1="232" y1="170" x2="262" y2="170" stroke-opacity="0.5"/>
+    </g>
+
+    <!-- Subtle optical lens aperture rings (right flank) -->
+    <g opacity="0.18" stroke="#1E222A" stroke-width="1">
+      <circle cx="1175" cy="170" r="158"/>
+      <circle cx="1175" cy="170" r="124" stroke-dasharray="3 6"/>
+      <circle cx="1175" cy="170" r="90"/>
+      <circle cx="1175" cy="170" r="56" stroke-opacity="0.75"/>
+      <circle cx="1175" cy="170" r="24" stroke="#3F668A" stroke-opacity="0.8"/>
+      <line x1="1175" y1="12" x2="1175" y2="42" stroke-opacity="0.5"/>
+      <line x1="1175" y1="298" x2="1175" y2="328" stroke-opacity="0.5"/>
+      <line x1="1018" y1="170" x2="1048" y2="170" stroke-opacity="0.5"/>
+    </g>
+
+    <!-- Fine-art archival double mat border -->
+    <rect x="20" y="20" width="1240" height="300" rx="10" stroke="url(#mat-stroke)" stroke-width="1"/>
+    <rect x="26" y="26" width="1228" height="288" rx="7" stroke="#16181D" stroke-opacity="0.06" stroke-width="1"/>
+
+    <!-- Minimal corner viewfinder registration marks -->
+    <g stroke="#16181D" stroke-opacity="0.34" stroke-width="1.5" stroke-linecap="square">
+      <path d="M40 54V40H54"/>
+      <path d="M1240 54V40H1226"/>
+      <path d="M40 286V300H54"/>
+      <path d="M1240 286V300H1226"/>
+    </g>
+
+    <!-- Subtle top optical eyebrow -->
+    <g font-family="SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="11" letter-spacing="2.6" fill="#5D626E">
+      <text x="640" y="76" text-anchor="middle">DARKROOM STUDIO  ·  35MM  ·  f/1.4  ·  MIT OPEN SOURCE</text>
+    </g>
+
+    <!-- Main crisp charcoal wordmark -->
+    <text
+      x="640"
+      y="162"
+      text-anchor="middle"
+      font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+      font-size="82"
+      font-weight="600"
+      letter-spacing="-2.4"
+      fill="#16181D"
+    >SilverFix</text>
+
+    <!-- Subtle hairline rule under wordmark -->
+    <line x1="560" y1="184" x2="720" y2="184" stroke="#9B6E34" stroke-opacity="0.55" stroke-width="1"/>
+
+    <!-- Tagline -->
+    <text
+      x="640"
+      y="218"
+      text-anchor="middle"
+      font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+      font-size="18.5"
+      font-weight="400"
+      letter-spacing="0.25"
+      fill="#424752"
+    >100% Client-Side Photography EXIF Watermark &amp; Darkroom Frame Studio</text>
+
+    <!-- Pill badges row -->
+    <g font-family="SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="12" font-weight="500" letter-spacing="0.3">
+      <!-- Zero Upload -->
+      <rect x="330" y="248" width="124" height="32" rx="16" fill="#16181D" fill-opacity="0.04" stroke="#16181D" stroke-opacity="0.16" stroke-width="1"/>
+      <text x="392" y="268" text-anchor="middle" fill="#232730">Zero Upload</text>
+
+      <!-- Lossless EXIF / ICC -->
+      <rect x="468" y="248" width="176" height="32" rx="16" fill="#16181D" fill-opacity="0.04" stroke="#16181D" stroke-opacity="0.16" stroke-width="1"/>
+      <text x="556" y="268" text-anchor="middle" fill="#232730">Lossless EXIF / ICC</text>
+
+      <!-- Display P3 -->
+      <rect x="658" y="248" width="114" height="32" rx="16" fill="#16181D" fill-opacity="0.04" stroke="#16181D" stroke-opacity="0.16" stroke-width="1"/>
+      <text x="715" y="268" text-anchor="middle" fill="#232730">Display P3</text>
+
+      <!-- 22 Brands -->
+      <rect x="786" y="248" width="164" height="32" rx="16" fill="#9B6E34" fill-opacity="0.11" stroke="#9B6E34" stroke-opacity="0.36" stroke-width="1"/>
+      <text x="868" y="268" text-anchor="middle" fill="#6F4C1E">22 Brands · 44 SVGs</text>
+    </g>
+
+    <!-- Outer crisp rounded border -->
+    <rect x="0.5" y="0.5" width="1279" height="339" rx="17.5" stroke="#16181D" stroke-opacity="0.12" stroke-width="1"/>
+  </g>
+</svg>

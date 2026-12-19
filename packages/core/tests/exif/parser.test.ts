@@ -221,9 +221,14 @@ describe('parseExifFromBuffer on real sample JPEGs', () => {
 })
 
 describe('Brand SVG logo assets integrity', () => {
-  it('provides dark and light canvas-compatible SVGs for all 16 registered brands', async () => {
+  it('provides dark and light canvas-compatible SVGs for all 22 registered brands (44 SVGs)', async () => {
     const brands = Object.values(BRAND_REGISTRY)
-    expect(brands).toHaveLength(16)
+    expect(brands).toHaveLength(22)
+
+    const logoFiles = (await fs.readdir(path.join(PUBLIC_DIR, 'logos'))).filter((f) =>
+      f.endsWith('.svg'),
+    )
+    expect(logoFiles).toHaveLength(44)
 
     for (const brand of brands) {
       for (const relPath of [brand.darkLogoPath, brand.lightLogoPath]) {
