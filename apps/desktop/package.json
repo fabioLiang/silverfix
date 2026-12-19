@@ -1,0 +1,15 @@
+{
+  "name": "@silverfix/desktop",
+  "private": true,
+  "version": "3.0.0-beta.1",
+  "description": "SilverFix Desktop — Tauri v2 native wrapper reusing @silverfix/web",
+  "license": "MIT",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

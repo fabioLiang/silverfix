@@ -1,36 +1,69 @@
-# SilverFix Desktop (`apps/desktop` — Phase 2 Tauri v2 Roadmap)
+# SilverFix Desktop (`apps/desktop` — Tauri v2 Native Shell)
 
-**Status**: Planned for Phase 2 (after v1.0 Web Studio launch).
+**Status**: Available (Beta · `v3.0.0-beta.1`) — Download installers from [GitHub Releases](https://github.com/fabioLiang/silverfix/releases).
 
 ## Architectural Principle: Zero UI Duplication
 
-`apps/desktop` wraps the compiled static output of `@silverfix/web` (`apps/web/dist`) inside a lightweight **Tauri v2** native shell (~8–12 MB binary), reusing 100% of `@silverfix/core` and React UI components without maintaining a separate desktop frontend.
+`apps/desktop` wraps the compiled static output of `@silverfix/web` (`apps/web/dist`) inside a lightweight **Tauri v2** native shell, reusing 100% of `@silverfix/core` and the React 19 studio UI without maintaining a separate desktop frontend. On the web side, the `@tauri-apps/api` bridge is lazy-loaded only inside the desktop runtime so pure-web builds pay zero bundle overhead.
+
+Configuration in `src-tauri/tauri.conf.json`:
+- `beforeDevCommand`: `"pnpm --filter @silverfix/web dev"`
+- `beforeBuildCommand`: `"pnpm --filter @silverfix/web build"`
+- `frontendDist`: `"../../web/dist"`
 
 ```text
-apps/desktop (Tauri v2 Rust Shell)
+apps/desktop (Tauri v2 Rust Shell · v3.0.0-beta.1)
   ├── WebView Surface ──► apps/web/dist (React 19 + @silverfix/core)
-  └── Native Bridges (tauri-plugin-fs / exiftool-rs / icc)
-        ├── Zero-copy local folder batch ingestion & watch mode
-        ├── Native RAW / DNG / HEIC container EXIF extraction
-        └── Display P3 / AdobeRGB / sRGB ICC profile preservation on export
+  └── src-tauri/src/ Native Modules (tauri-plugin-dialog / tauri-plugin-fs)
+        ├── fonts.rs      ──► System font enumeration via fontdb
+        ├── watcher.rs    ──► Hot-folder auto-framing via notify + notify-debouncer-mini
+        ├── fs_export.rs  ──► Atomic temp-file write w/ path-traversal guard & local reads
+        └── lib.rs        ──► Tauri command registration & desktop runtime metadata
 ```
 
-## Planned Phase 2 Milestones
+## Rust Backend Modules (`src-tauri/src/`)
 
-1. **Tauri v2 Scaffold (`src-tauri/`)**:
-   - Configure `frontendDist: "../../apps/web/dist"` and `beforeBuildCommand: "pnpm --filter @silverfix/web build"`.
-   - Expose native file-drop paths, native directory watcher, and hardware-accelerated export queues cleanly alongside browser File System Access fallback.
-2. **Native RAW & ICC Color Pipeline**:
-   - Extract full MakerNote / RAW metadata for CR3, NEF, ARW, RAF, and DNG files before passing decoded bitmap + EXIF into `@silverfix/core`.
-   - Embed source ICC color profiles (`Display P3`, `AdobeRGB`) back into encoded JPEG/PNG output chunks.
-3. **Cross-Platform Packaging**:
-   - Signed releases via GitHub Actions for macOS (Universal `.dmg`), Windows (`NSIS` / `.msi`), and Linux (`.AppImage` / `.deb`).
+| Module | Responsibility | Details |
+| :--- | :--- | :--- |
+| **`fonts.rs`** | Native System Fonts | Enumerates installed OS font families via `fontdb`, trims/filters empty names, deduplicates, and sorts alphabetically (case-insensitive primary order). |
+| **`watcher.rs`** | Watch Folder Auto-Framing | Non-recursive directory watcher via `notify` + `notify-debouncer-mini` (500 ms debounce). Emits `silverfix://watch-file` payloads for `.jpg`, `.jpeg`, `.png`, `.webp`, `.heic`, `.heif`, `.dng`, `.cr2`, `.cr3`, `.nef`, `.arw`, `.raf`, `.orf`, and `.rw2` files. |
+| **`fs_export.rs`** | Safe Atomic Export & Read | `write_exported_file_impl` creates missing output directories, writes to a sibling `.part` temp file, calls `sync_all()`, and atomically renames into place. `sanitize_output_filename` blocks empty names, `.`, `..`, path separators (`/` and `\`), null bytes, and control characters. |
+| **`lib.rs`** | Command Surface | Registers `list_system_fonts`, `start_watch_folder`, `stop_watch_folder`, `read_local_file_bytes`, `write_exported_file`, and `get_desktop_info` alongside `tauri-plugin-dialog` and `tauri-plugin-fs`. |
 
-## Local Preview Command (Current Web Parity)
+## Local Development, Build & Tests
 
-Until Phase 2 scaffolding lands, run SilverFix locally as an installable offline PWA directly via:
+Prerequisites: Node.js 22, `pnpm@12.21.0`, Rust stable toolchain, and platform WebView dependencies (on Linux/Ubuntu: `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`, `patchelf`).
 
 ```bash
-pnpm --filter @silverfix/web build
-pnpm --filter @silverfix/web preview
+# Launch desktop dev shell (starts @silverfix/web dev server automatically)
+pnpm desktop:dev
+
+# Build native desktop bundle (runs @silverfix/web build first)
+pnpm desktop:build
+
+# Run Rust backend unit tests (11/11 passing)
+cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
 ```
+
+**Unit Test Coverage (`11/11` passing)**:
+- `fonts.rs` (`2` tests): family trimming/dedup/sorting & live system font enumeration invariants
+- `fs_export.rs` (`5` tests): traversal/separator/control-char rejection, valid filenames, atomic write/overwrite/read round-trip, traversal escape prevention, and missing/directory read rejection
+- `watcher.rs` (`4` tests): case-insensitive raster/RAW extension matching, unsupported extension rejection, camelCase payload serialization, and idempotent `stop()` when idle
+
+## Cross-Platform Release Workflow
+
+Automated packaging runs via [`.github/workflows/desktop-release.yml`](../../.github/workflows/desktop-release.yml) on `v*` tag pushes or manual `workflow_dispatch`:
+
+| Runner | Target | Artifacts |
+| :--- | :--- | :--- |
+| `macos-latest` | `aarch64-apple-darwin` (Apple Silicon) | `.dmg` |
+| `windows-latest` | x64 | `.msi` / `.exe` |
+| `ubuntu-22.04` | x64 | `.AppImage` / `.deb` |
+
+Builds are published via `tauri-apps/tauri-action@v0` as prerelease assets under `v__VERSION__` on [GitHub Releases](https://github.com/fabioLiang/silverfix/releases).
+
+## Related Docs
+
+- [SilverFix README](../../README.md) · [简体中文 README](../../README.zh-CN.md)
+- [M8–M10 Milestone Ledger](../../docs/tickets/M8-M10.md)
+- [Technical Architecture](../../ARCHITECTURE.md)

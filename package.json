@@ -9,6 +9,8 @@
     "dev": "pnpm --filter @silverfix/web dev",
     "build": "pnpm --filter @silverfix/core build && pnpm --filter @silverfix/web build",
     "test": "pnpm --filter @silverfix/core test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "desktop:dev": "pnpm --filter @silverfix/desktop dev",
+    "desktop:build": "pnpm --filter @silverfix/desktop build"
   }
 }

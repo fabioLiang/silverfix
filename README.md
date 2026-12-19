@@ -26,6 +26,8 @@
   &nbsp;·&nbsp;
   <a href="#showcase"><strong>Showcase</strong></a>
   &nbsp;·&nbsp;
+  <a href="#desktop-app"><strong>Desktop Beta</strong></a>
+  &nbsp;·&nbsp;
   <a href="#recent-updates"><strong>Recent Updates</strong></a>
   &nbsp;·&nbsp;
   <a href="#brands"><strong>Brands</strong></a>
@@ -144,6 +146,26 @@ Real full-pipeline renders exported directly from SilverFix's built-in sample ph
 
 ---
 
+<a id="desktop-app"></a>
+
+## Desktop App (Beta · Tauri v2)
+
+SilverFix also ships as a lightweight **Tauri v2** native desktop studio (`v3.0.0-beta.1`) — reusing the exact same React 19 UI and `@silverfix/core` engine as the web app with native OS capabilities.
+
+| Platform | Artifacts | Highlights |
+| :--- | :--- | :--- |
+| **macOS** *(Apple Silicon)* | `.dmg` | **Watch Folder Auto-Framing** — drop photos into an input folder to auto-export framed outputs |
+| **Windows** *(x64)* | `.msi` / `.exe` | **Native System Fonts** — browse installed OS font families directly inside the studio |
+| **Linux** *(x64)* | `.AppImage` / `.deb` | **Zero UI Duplication** — wraps `apps/web/dist` with atomic, path-safe native export |
+
+<p align="center">
+  <a href="https://github.com/fabioLiang/silverfix/releases"><strong>Download Desktop Beta (Releases)</strong></a>
+  &nbsp;·&nbsp;
+  <a href="./apps/desktop/README.md"><strong>Desktop Architecture &amp; Build Guide</strong></a>
+</p>
+
+---
+
 <a id="brands"></a>
 
 ## Supported Brands (22 Brands · 44 Vector SVGs)
@@ -164,7 +186,15 @@ Every built-in brand ships paired **dark** and **light** canvas-safe vector SVGs
 
 ## Recent Updates
 
-### v3.0 *(Latest)*
+### v3.0.0-beta.1 *(Latest)*
+- **Release Date**: `2026-12-19`
+- **What's New**:
+  - **Tauri v2 Native Desktop Beta (`apps/desktop`)**: Cross-platform desktop shell reusing `apps/web/dist` directly (`frontendDist: "../../web/dist"`) with zero duplicated UI code.
+  - **Watch Folder &amp; Native System Fonts**: Hot-folder auto-framing via `notify` + `notify-debouncer-mini` (500 ms debounce across raster &amp; RAW formats), `fontdb` OS font enumeration, and atomic temp-write export with path-traversal protection.
+  - **Zero Web Overhead &amp; Cross-Platform CI**: Lazy `@tauri-apps/api` bridge keeps pure-web bundles untouched; GitHub Actions release workflow builds macOS (Apple Silicon), Windows (x64), and Linux installers.
+  - **Quality Gates**: **11/11** Rust unit tests passing, **108/108** core unit specs passing, and **454/454** aligned bilingual i18n keys.
+
+### v3.0
 - **Release Date**: `2026-12-19`
 - **What's New**:
   - **Freeform Drag Canvas &amp; 22 Presets**: New interactive `FreeformOverlay` canvas editor with magnetic snap guides, corner scale handles, arrow-key nudging, and 4 movable layer kinds (**text**, **brand logo**, **palette strip**, **seal**) — plus 2 new freeform presets (**8 engines / 22 curated presets**).
@@ -238,7 +268,7 @@ flowchart TD
 
 ```text
 silverfix/
-├── .github/workflows/       # CI checks (ci.yml) & GitHub Pages deploy (deploy-pages.yml)
+├── .github/workflows/       # CI (ci.yml), Pages deploy (deploy-pages.yml) & Desktop Release (desktop-release.yml)
 ├── docs/
 │   ├── agent-workflow/      # Agent workflow architecture decisions (v1.1)
 │   ├── assets/              # Dual-theme SVG hero banners, studio captures & showcase exports
@@ -258,7 +288,7 @@ silverfix/
 ├── apps/
 │   ├── web/                 # @silverfix/web — React 19 + Vite 6 darkroom UI, Workers & PWA
 │   │   └── public/logos/    # 44 canvas-safe dark/light SVG brand logos (22 brands)
-│   └── desktop/             # [Phase 2 / M10] Tauri v2 native wrapper spec
+│   └── desktop/             # [Beta] Tauri v2 native desktop shell reusing apps/web/dist (11 Rust tests)
 ├── DESIGN_SYSTEM.md         # Visual direction & CSS Design Token isolation
 ├── ARCHITECTURE.md          # Detailed product & technical design reference
 ├── AGENTS.md                # Multi-agent engineering & compliance guide
@@ -284,7 +314,12 @@ pnpm --filter @silverfix/web dev
 # Run all 4 Hard Gates (typecheck, core tests, root & /silverfix/ builds)
 bash scripts/verify-gates.sh
 
-# Or run individual commands:
+# Desktop Beta dev / build / Rust tests (Tauri v2)
+pnpm desktop:dev
+pnpm desktop:build
+cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+
+# Or run individual web/core checks:
 pnpm -r typecheck
 pnpm --filter @silverfix/core test
 pnpm --filter @silverfix/web build
@@ -303,7 +338,7 @@ VITE_BASE_PATH=/silverfix/ pnpm --filter @silverfix/web build
 - **Milestone Ledgers**: [M1–M4](./docs/tickets/M1-M4.md) · [M5–M7](./docs/tickets/M5-M7.md) · [M8–M10](./docs/tickets/M8-M10.md)
 - **v2.0 Roadmap**: [docs/v2-roadmap.md](./docs/v2-roadmap.md)
 - **Agent Workflow Spec**: [Fabio-Agent-Architecture-v1.1.md](./docs/agent-workflow/Fabio-Agent-Architecture-v1.1.md)
-- **Desktop Wrapper Spec**: [apps/desktop/README.md](./apps/desktop/README.md)
+- **Desktop App Guide**: [apps/desktop/README.md](./apps/desktop/README.md)
 
 </details>
 
@@ -322,7 +357,7 @@ VITE_BASE_PATH=/silverfix/ pnpm --filter @silverfix/web build
 - [x] **M7**: Lazy-loaded Ultra HDR Gain Map preservation, zero-WASM RAW previews & HEIC ingest, 9-grid ZIP slicer & offline 274-city GPS `{Location}` labels
 - [x] **M8**: Bundle chunk splitting (`609 kB → 310 kB`), 6 new brand vector sets (**22 brands / 44 SVGs**), and gallery-grade dual-theme GitHub homepage overhaul ([M8–M10 Ledger](./docs/tickets/M8-M10.md))
 - [x] **M9**: **Web v3.0 Creative Studio** — Freeform drag canvas (snap guides, 4 layer kinds), 3D LUT `.cube` grading (6 film looks + IndexedDB), traditional Chinese seal stamp, URL/QR preset share links, clipboard paste / Copy Image, 40-step Undo/Redo & `tinykeys` shortcuts ([M8–M10 Ledger](./docs/tickets/M8-M10.md))
-- [ ] **M10 (Phase 2)**: **Tauri v2 Native Desktop** — Lightweight cross-platform app reusing `apps/web` build artifacts with native file watching & raw DNG/ICC workflows
+- [x] **M10 (Phase 2)**: **Tauri v2 Native Desktop (`v3.0.0-beta.1`)** — Zero-duplication cross-platform shell reusing `apps/web/dist` with Watch Folder auto-framing, native system fonts, atomic path-safe export & GitHub Actions release workflow ([M8–M10 Ledger](./docs/tickets/M8-M10.md))
 
 ---
 

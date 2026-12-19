@@ -26,6 +26,8 @@
   &nbsp;·&nbsp;
   <a href="#showcase"><strong>效果展示</strong></a>
   &nbsp;·&nbsp;
+  <a href="#desktop-app"><strong>桌面版 Beta</strong></a>
+  &nbsp;·&nbsp;
   <a href="#recent-updates"><strong>最近更新</strong></a>
   &nbsp;·&nbsp;
   <a href="#brands"><strong>支持品牌</strong></a>
@@ -144,6 +146,26 @@
 
 ---
 
+<a id="desktop-app"></a>
+
+## 桌面客户端（Beta · Tauri v2）
+
+SilverFix 现已推出轻量级 **Tauri v2** 原生桌面工作台（`v3.0.0-beta.1`）——与网页版完全复用同一套 React 19 UI 和 `@silverfix/core` 内核，并融合原生系统能力。
+
+| 平台 | 安装包格式 | 核心亮点 |
+| :--- | :--- | :--- |
+| **macOS** *（Apple Silicon）* | `.dmg` | **监听目录自动装裱（Watch Folder）** —— 将照片拖入指定输入目录，自动渲染输出成片 |
+| **Windows** *（x64）* | `.msi` / `.exe` | **原生系统字体读取** —— 直接在工作台内枚举并选用本机已安装的系统字体家族 |
+| **Linux** *（x64）* | `.AppImage` / `.deb` | **零 UI 重复实现** —— 直接封装 `apps/web/dist`，配合原子落盘与防路径穿越安全导出 |
+
+<p align="center">
+  <a href="https://github.com/fabioLiang/silverfix/releases"><strong>下载桌面版 Beta（Releases）</strong></a>
+  &nbsp;·&nbsp;
+  <a href="./apps/desktop/README.md"><strong>桌面端架构与构建指南</strong></a>
+</p>
+
+---
+
 <a id="brands"></a>
 
 ## 支持品牌（22 品牌 · 44 枚矢量 SVG）
@@ -164,7 +186,15 @@
 
 ## 最近更新
 
-### v3.0 *（最新）*
+### v3.0.0-beta.1 *（最新）*
+- **更新日期**：`2026-12-19`
+- **更新内容**：
+  - **Tauri v2 原生桌面版 Beta（`apps/desktop`）**：跨平台轻量桌面壳直接复用 `apps/web/dist`（`frontendDist: "../../web/dist"`），实现零 UI 代码重复。
+  - **监听目录自动装裱与系统字体**：集成 `notify` + `notify-debouncer-mini`（500 ms 防抖，覆盖常规位图与 RAW 格式）、`fontdb` 本机系统字体枚举以及带路径穿越防护的原子临时文件安全导出。
+  - **纯网页零负担与跨平台 CI**：按需懒加载 `@tauri-apps/api` 桥接层确保纯 Web 端零额外体积；GitHub Actions 发布流水线自动构建 macOS（Apple Silicon）、Windows（x64）与 Linux 安装包。
+  - **质量门禁**：**11/11** 项 Rust 单元测试通过、**108/108** 项核心单元测试通过，中英双语 i18n 键 **454/454** 完全对齐。
+
+### v3.0
 - **更新日期**：`2026-12-19`
 - **更新内容**：
   - **自由拖拽画布与 22 款预设**：全新 `FreeformOverlay` 交互式自由画布编辑器，支持磁吸参考线、角点等比缩放、方向键微调及 4 类可移动图层（**文字**、**品牌徽标**、**色卡条**、**印章**），新增 2 款自由排版预设（共 **8 大引擎 / 22 款精选预设**）。
@@ -238,7 +268,7 @@ flowchart TD
 
 ```text
 silverfix/
-├── .github/workflows/       # CI 检查（ci.yml）与 GitHub Pages 自动部署（deploy-pages.yml）
+├── .github/workflows/       # CI（ci.yml）、Pages 部署（deploy-pages.yml）与桌面端发布（desktop-release.yml）
 ├── docs/
 │   ├── agent-workflow/      # Agent 工作流架构决策（v1.1）
 │   ├── assets/              # 深浅双色 SVG 横幅、工作台实机截图与 6 引擎展示成片
@@ -258,7 +288,7 @@ silverfix/
 ├── apps/
 │   ├── web/                 # @silverfix/web — React 19 + Vite 6 暗房工作台、Worker 与 PWA
 │   │   └── public/logos/    # 44 枚画布安全深/浅双色 SVG 品牌徽标（22 品牌）
-│   └── desktop/             # [Phase 2 / M10] Tauri v2 轻量级原生桌面端规划
+│   └── desktop/             # [Beta] Tauri v2 原生桌面壳，复用 apps/web/dist（11 项 Rust 测试）
 ├── DESIGN_SYSTEM.md         # 视觉方向与 CSS Design Token 隔离规范
 ├── ARCHITECTURE.md          # 产品与技术架构参考文档
 ├── AGENTS.md                # Multi-Agent 工程协作与合规指南
@@ -284,7 +314,12 @@ pnpm --filter @silverfix/web dev
 # 一键运行全部 4 项硬门禁（类型检查、核心测试、根路径与 /silverfix/ 子路径构建）
 bash scripts/verify-gates.sh
 
-# 或分步执行：
+# 桌面版 Beta 开发 / 打包 / Rust 测试（Tauri v2）
+pnpm desktop:dev
+pnpm desktop:build
+cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+
+# 或分步执行 Web/Core 检查：
 pnpm -r typecheck
 pnpm --filter @silverfix/core test
 pnpm --filter @silverfix/web build
@@ -303,7 +338,7 @@ VITE_BASE_PATH=/silverfix/ pnpm --filter @silverfix/web build
 - **里程碑工单看板**：[M1–M4](./docs/tickets/M1-M4.md) · [M5–M7](./docs/tickets/M5-M7.md) · [M8–M10](./docs/tickets/M8-M10.md)
 - **v2.0 路线图**：[docs/v2-roadmap.md](./docs/v2-roadmap.md)
 - **Agent 工作流规范**：[Fabio-Agent-Architecture-v1.1.md](./docs/agent-workflow/Fabio-Agent-Architecture-v1.1.md)
-- **桌面端规划**：[apps/desktop/README.md](./apps/desktop/README.md)
+- **桌面端构建指南**：[apps/desktop/README.md](./apps/desktop/README.md)
 
 </details>
 
@@ -322,7 +357,7 @@ VITE_BASE_PATH=/silverfix/ pnpm --filter @silverfix/web build
 - [x] **M7**：懒加载 Ultra HDR Gain Map 保留、零 WASM RAW 预览与 HEIC 导入、九宫格 ZIP 切图与离线 274 城 GPS `{Location}` 地名
 - [x] **M8**：构建分包优化（`609 kB → 310 kB`）、新增 6 大品牌矢量徽标（**22 品牌 / 44 SVGs**）与画廊级双主题 GitHub 主页重构（[M8–M10 看板](./docs/tickets/M8-M10.md)）
 - [x] **M9**：**Web v3.0 创意工作室**——自由拖拽画布（磁吸参考线与 4 类图层）、3D LUT `.cube` 调色（6 款内置胶片风格与 IndexedDB 导入）、传统中文印章落款、预设分享短链 / 二维码、剪贴板粘贴 / 复制成片、40 步撤销重做与 `tinykeys` 快捷键体系（[M8–M10 看板](./docs/tickets/M8-M10.md)）
-- [ ] **M10（Phase 2）**：**Tauri v2 原生桌面端**——复用 `apps/web` 构建产物推出轻量跨平台桌面版（支持系统目录监听与 RAW/DNG 色彩工作流）
+- [x] **M10（Phase 2）**：**Tauri v2 原生桌面端（`v3.0.0-beta.1`）**——零 UI 重复复用 `apps/web/dist`，支持监听目录自动装裱、原生系统字体、原子安全导出与跨平台 Actions 发布流水线（[M8–M10 看板](./docs/tickets/M8-M10.md)）
 
 ---
 

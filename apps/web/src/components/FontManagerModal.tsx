@@ -1,15 +1,22 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { t } from '../i18n'
+import { isTauriDesktop, listSystemFonts } from '../services/platform/desktop-bridge'
 import {
   deleteFont,
   listFonts,
   registerFontInDocument,
   saveFont,
 } from '../services/storage/asset-db'
-import { studioStore, useStudioStore } from '../store/useStudioStore'
+import { selectActiveConfig, studioStore, useStudioStore } from '../store/useStudioStore'
 import type { StoredFontRecord } from '../types/studio'
 import { TrashIcon, UploadIcon } from './Icons'
 import { Dialog } from './ui/Dialog'
+
+const MAX_VISIBLE_SYSTEM_FONTS = 120
+
+function sanitizeFontFamilyName(family: string): string {
+  return family.replace(/["'\\]+/g, '').trim()
+}
 
 function deriveFontFamily(fileName: string): string {
   const withoutExt = fileName.replace(/\.(ttf|otf|woff2?)$/i, '').trim()
@@ -21,10 +28,82 @@ export function FontManagerModal() {
   const locale = useStudioStore((s) => s.locale)
   const activeModal = useStudioStore((s) => s.activeModal)
   const customFonts = useStudioStore((s) => s.customFonts)
+  const activeConfig = useStudioStore(selectActiveConfig)
+  const isDesktop = useMemo(() => isTauriDesktop(), [])
 
   const [familyInput, setFamilyInput] = useState('')
   const [busy, setBusy] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const [systemFonts, setSystemFonts] = useState<string[] | null>(null)
+  const [systemLoading, setSystemLoading] = useState(false)
+  const [systemError, setSystemError] = useState<string | null>(null)
+  const [systemQuery, setSystemQuery] = useState('')
+
+  useEffect(() => {
+    if (!isDesktop || activeModal !== 'fonts' || systemFonts !== null || systemLoading) {
+      return
+    }
+    let cancelled = false
+    setSystemLoading(true)
+    setSystemError(null)
+    void listSystemFonts()
+      .then((list) => {
+        if (!cancelled) {
+          const unique = Array.from(
+            new Set(list.map((name) => name.trim()).filter((name) => name.length > 0)),
+          ).sort((a, b) => a.localeCompare(b))
+          setSystemFonts(unique)
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setSystemError(err instanceof Error ? err.message : String(err))
+          setSystemFonts([])
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setSystemLoading(false)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isDesktop, activeModal, systemFonts, systemLoading])
+
+  const filteredSystemFonts = useMemo(() => {
+    if (!systemFonts) {
+      return []
+    }
+    const q = systemQuery.trim().toLowerCase()
+    if (!q) {
+      return systemFonts
+    }
+    return systemFonts.filter((name) => name.toLowerCase().includes(q))
+  }, [systemFonts, systemQuery])
+
+  const visibleSystemFonts = useMemo(
+    () => filteredSystemFonts.slice(0, MAX_VISIBLE_SYSTEM_FONTS),
+    [filteredSystemFonts],
+  )
+
+  const handleApplySystemFont = (rawFamily: string) => {
+    const family = sanitizeFontFamilyName(rawFamily)
+    if (!family) {
+      return
+    }
+    const nextFont = `"${family}", sans-serif`
+    studioStore.setConfig((prev) => ({
+      ...prev,
+      defaultFont: nextFont,
+      templates: prev.templates.map((line) => ({
+        ...line,
+        font: { ...line.font, fontFamily: nextFont },
+      })),
+    }))
+    studioStore.pushToast('success', t(locale, 'fonts.systemApplied', { family }))
+  }
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -160,6 +239,76 @@ export function FontManagerModal() {
             </div>
           )}
         </div>
+
+        {isDesktop && (
+          <div className="sf-manager-section sf-sysfont-divider" data-testid="system-fonts-section">
+            <div className="sf-sysfont-header">
+              <span className="sf-label">{t(locale, 'fonts.systemTitle')}</span>
+              {systemFonts !== null && (
+                <span className="sf-sysfont-count sf-mono-num">
+                  {t(locale, 'fonts.systemCount', {
+                    shown: visibleSystemFonts.length,
+                    total: filteredSystemFonts.length,
+                  })}
+                </span>
+              )}
+            </div>
+
+            <div className="sf-notice-banner">{t(locale, 'fonts.systemHint')}</div>
+
+            <input
+              type="search"
+              className="sf-input"
+              value={systemQuery}
+              placeholder={t(locale, 'fonts.systemSearchPlaceholder')}
+              aria-label={t(locale, 'fonts.systemSearchPlaceholder')}
+              data-testid="system-fonts-search"
+              onChange={(e) => setSystemQuery(e.target.value)}
+            />
+
+            {systemLoading ? (
+              <div className="sf-notice-banner">{t(locale, 'fonts.systemLoading')}</div>
+            ) : systemError ? (
+              <div className="sf-notice-banner">
+                {t(locale, 'fonts.systemLoadError', { error: systemError })}
+              </div>
+            ) : !systemFonts || systemFonts.length === 0 ? (
+              <div className="sf-notice-banner">{t(locale, 'fonts.systemEmpty')}</div>
+            ) : visibleSystemFonts.length === 0 ? (
+              <div className="sf-notice-banner">{t(locale, 'fonts.systemNoMatch')}</div>
+            ) : (
+              <div className="sf-sysfont-list" data-testid="system-fonts-list">
+                {visibleSystemFonts.map((family) => {
+                  const safeFamily = sanitizeFontFamilyName(family)
+                  const activeValue = `"${safeFamily}", sans-serif`
+                  const isActive =
+                    activeConfig.defaultFont === activeValue ||
+                    activeConfig.defaultFont === safeFamily
+                  return (
+                    <div key={family} className="sf-sysfont-item">
+                      <span
+                        className="sf-sysfont-name"
+                        title={family}
+                        style={{ fontFamily: `"${safeFamily}", var(--sf-font-sans)` }}
+                      >
+                        {family}
+                      </span>
+                      <button
+                        type="button"
+                        className={`sf-btn sf-btn-outline sf-sysfont-apply-btn${isActive ? ' is-active' : ''}`}
+                        onClick={() => handleApplySystemFont(family)}
+                      >
+                        {isActive
+                          ? t(locale, 'fonts.systemActive')
+                          : t(locale, 'fonts.systemApply')}
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </Dialog>
   )

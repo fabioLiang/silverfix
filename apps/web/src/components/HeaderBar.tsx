@@ -1,7 +1,10 @@
+import { useMemo, useState } from 'react'
 import { t } from '../i18n'
+import { isTauriDesktop } from '../services/platform/desktop-bridge'
 import { studioStore, useStudioStore } from '../store/useStudioStore'
 import {
   CompareIcon,
+  FolderIcon,
   FontIcon,
   GitHubIcon,
   KeyboardIcon,
@@ -15,6 +18,7 @@ import {
   ZoomInIcon,
   ZoomOutIcon,
 } from './Icons'
+import { WatchFolderModal } from './WatchFolderModal'
 
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
 
@@ -44,6 +48,9 @@ export function HeaderBar() {
   const hasPhoto = useStudioStore((s) => s.selectedPhotoId !== null)
   const canUndo = useStudioStore((s) => s.past.length > 0)
   const canRedo = useStudioStore((s) => s.future.length > 0)
+  const isDesktop = useMemo(() => isTauriDesktop(), [])
+  const [watchModalOpen, setWatchModalOpen] = useState(false)
+  const [watchActive, setWatchActive] = useState(false)
 
   const zoomLabel = zoom === 'fit' ? 'AUTO' : `${Math.round(zoom * 100)}%`
 
@@ -179,6 +186,21 @@ export function HeaderBar() {
           <span className="sf-btn-label">{t(locale, 'header.fonts')}</span>
         </button>
 
+        {isDesktop && (
+          <button
+            type="button"
+            className={`sf-btn sf-btn-outline${watchActive ? ' is-active' : ''}`}
+            onClick={() => setWatchModalOpen(true)}
+            title={t(locale, 'header.watchFolder')}
+            aria-label={t(locale, 'header.watchFolder')}
+            data-testid="header-watch-folder-btn"
+          >
+            <FolderIcon size={13} />
+            <span className="sf-btn-label">{t(locale, 'header.watchFolder')}</span>
+            {watchActive && <span className="sf-watch-dot" data-active="true" aria-hidden="true" />}
+          </button>
+        )}
+
         <button
           type="button"
           className="sf-icon-btn sf-header-hide-sm"
@@ -234,6 +256,13 @@ export function HeaderBar() {
           <GitHubIcon size={14} />
         </a>
       </div>
+      {isDesktop && (
+        <WatchFolderModal
+          open={watchModalOpen}
+          onClose={() => setWatchModalOpen(false)}
+          onWatchingChange={setWatchActive}
+        />
+      )}
     </header>
   )
 }
