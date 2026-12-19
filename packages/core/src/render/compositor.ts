@@ -6,9 +6,11 @@ import {
   getAdaptiveBlurOverlay,
   isLightColor,
 } from '../blur'
+import { applyLutToRgbaData, getBuiltinLut, resolveActiveLutFromConfig } from '../color'
 import { resolveBrandInfo } from '../exif'
 import {
   computeCenteredLayout,
+  computeFreeformLayout,
   computeShadowMetrics,
   computeSplitBarLayout,
 } from '../layout'
@@ -32,7 +34,9 @@ import type {
 import { createDefaultCanvasFactory } from './canvas-factory'
 import { acquire2DContext, resolveCanvasColorSpace } from './color-space'
 import { extractSwatchesFromDrawable, renderEditorialLayout } from './editorial-renderers'
+import { DEFAULT_FREEFORM_OPTIONS, renderFreeformLayers } from './freeform-renderer'
 import { drawHighQualityImage } from './resample'
+import { drawSealOverlay } from './seal-renderer'
 import { renderSplitBar } from './split-bar-renderer'
 import {
   getDrawableSize,
@@ -227,6 +231,37 @@ async function renderCenteredLines(
   return results
 }
 
+function applyLutToPhotoBuffer(
+  source: ImageDrawable,
+  size: { width: number; height: number },
+  lutConfig: FrameConfig['lut'],
+  canvasFactory: CanvasFactory,
+  colorSpace: ResolvedColorSpace,
+): ImageDrawable {
+  const lut = resolveActiveLutFromConfig(lutConfig, getBuiltinLut)
+  if (!lut || !lutConfig) {
+    return source
+  }
+
+  const w = Math.max(1, Math.round(size.width))
+  const h = Math.max(1, Math.round(size.height))
+  const lutCanvas = canvasFactory(w, h)
+  const { ctx } = acquire2DContext(lutCanvas, colorSpace)
+  if (typeof ctx.getImageData !== 'function' || typeof ctx.putImageData !== 'function') {
+    return source
+  }
+
+  try {
+    ctx.drawImage(source, 0, 0, w, h)
+    const imgData = ctx.getImageData(0, 0, w, h)
+    applyLutToRgbaData(imgData.data, lut, lutConfig.intensity)
+    ctx.putImageData(imgData, 0, 0)
+    return lutCanvas
+  } catch {
+    return source
+  }
+}
+
 function drawMainPhoto(
   ctx: Canvas2DContextLike,
   source: ImageDrawable,
@@ -333,10 +368,20 @@ export async function renderWatermark(
     maxPixels: options.maxCanvasPixels,
   }
 
+  // Apply optional 3D LUT strictly to the main photo buffer so frames/text/logos/seals stay color-pure
+  const photoSource = applyLutToPhotoBuffer(
+    workSource,
+    workSize,
+    config.lut,
+    canvasFactory,
+    targetColorSpace,
+  )
+
   // Delegate v2.0 editorial layout modes cleanly
   if (EDITORIAL_LAYOUT_MODES.has(config.layoutMode)) {
     const editorial = await renderEditorialLayout({
       source: workSource,
+      photoSource,
       workSize,
       exif,
       config,
@@ -348,6 +393,18 @@ export async function renderWatermark(
       paletteOverride: options.paletteOverride,
       isPreview: Boolean(options.maxPreviewEdge),
     })
+
+    if (config.seal?.enabled) {
+      const { ctx: edCtx } = acquire2DContext(editorial.canvas, editorial.colorSpace)
+      await drawSealOverlay({
+        ctx: edCtx,
+        seal: config.seal,
+        targetRect: editorial.mainRect,
+        canvasWidth: editorial.width,
+        canvasHeight: editorial.height,
+        assetLoader,
+      })
+    }
 
     const blob = await canvasToBlob(editorial.canvas, options.format, options.quality)
     const endMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
@@ -390,6 +447,94 @@ export async function renderWatermark(
   }
 
   const extractedPalette = gradientSwatches ? gradientSwatches.map((sw) => sw.hex) : undefined
+
+  // Freeform Canvas layout (v3.0 M9)
+  if (config.layoutMode === 'freeform') {
+    const freeformOpts = config.freeform ?? DEFAULT_FREEFORM_OPTIONS
+    const freeformLayout = computeFreeformLayout(workSize, config, guard)
+    const outCanvas = canvasFactory(freeformLayout.canvasWidth, freeformLayout.canvasHeight)
+    const { ctx, colorSpace: actualColorSpace } = acquire2DContext(outCanvas, targetColorSpace)
+
+    await renderBackgroundPass(
+      ctx,
+      workSource,
+      workSize,
+      freeformLayout.canvasWidth,
+      freeformLayout.canvasHeight,
+      config,
+      Boolean(options.maxPreviewEdge),
+      canvasFactory,
+      targetColorSpace,
+      gradientSwatches,
+    )
+
+    const mainRect = drawMainPhoto(
+      ctx,
+      photoSource,
+      freeformLayout.mainX,
+      freeformLayout.mainY,
+      freeformLayout.mainWidth,
+      freeformLayout.mainHeight,
+      config,
+      isDarkBg,
+      canvasFactory,
+      actualColorSpace,
+    )
+
+    const needsPalette = freeformOpts.layers.some((l) => l.kind === 'palette-strip')
+    const layerSwatches = needsPalette
+      ? (gradientSwatches ??
+        extractSwatchesFromDrawable(
+          workSource,
+          5,
+          'area',
+          canvasFactory,
+          actualColorSpace,
+          options.paletteOverride,
+        ))
+      : (gradientSwatches ?? [])
+
+    await renderFreeformLayers({
+      ctx,
+      canvasWidth: freeformLayout.canvasWidth,
+      canvasHeight: freeformLayout.canvasHeight,
+      layers: freeformOpts.layers,
+      exif,
+      config,
+      isDarkBg,
+      brandInfo,
+      swatches: layerSwatches,
+      assetLoader,
+    })
+
+    // Avoid duplicate seal if freeform already includes a dedicated seal layer
+    const hasSealLayer = freeformOpts.layers.some((l) => l.kind === 'seal')
+    if (config.seal?.enabled && !hasSealLayer) {
+      await drawSealOverlay({
+        ctx,
+        seal: config.seal,
+        targetRect: mainRect,
+        canvasWidth: freeformLayout.canvasWidth,
+        canvasHeight: freeformLayout.canvasHeight,
+        assetLoader,
+      })
+    }
+
+    const blob = await canvasToBlob(outCanvas, options.format, options.quality)
+    const endMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    return {
+      blob,
+      width: freeformLayout.canvasWidth,
+      height: freeformLayout.canvasHeight,
+      originalWidth: origSize.width,
+      originalHeight: origSize.height,
+      renderMs: Math.max(0, Math.round(endMs - startMs)),
+      clamped: freeformLayout.clamped,
+      colorSpace: actualColorSpace,
+      extractedPalette: layerSwatches.length > 0 ? layerSwatches.map((sw) => sw.hex) : extractedPalette,
+      mainRect,
+    }
+  }
 
   let centeredLayout: CenteredLayoutRect | null = null
   let renderedLines: RenderedTemplateLine[] = []
@@ -478,7 +623,7 @@ export async function renderWatermark(
 
     const mainRect = drawMainPhoto(
       ctx,
-      workSource,
+      photoSource,
       mainX,
       mainY,
       mainWidth,
@@ -498,6 +643,17 @@ export async function renderWatermark(
       brandInfo,
       loadAsset: assetLoader,
     })
+
+    if (config.seal?.enabled) {
+      await drawSealOverlay({
+        ctx,
+        seal: config.seal,
+        targetRect: mainRect,
+        canvasWidth,
+        canvasHeight,
+        assetLoader,
+      })
+    }
 
     const blob = await canvasToBlob(outCanvas, options.format, options.quality)
     const endMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
@@ -534,7 +690,7 @@ export async function renderWatermark(
 
   const mainRect = drawMainPhoto(
     ctx,
-    workSource,
+    photoSource,
     mainX,
     mainY,
     mainWidth,
@@ -569,6 +725,17 @@ export async function renderWatermark(
     }
 
     ctx.restore()
+  }
+
+  if (config.seal?.enabled) {
+    await drawSealOverlay({
+      ctx,
+      seal: config.seal,
+      targetRect: mainRect,
+      canvasWidth,
+      canvasHeight,
+      assetLoader,
+    })
   }
 
   const blob = await canvasToBlob(outCanvas, options.format, options.quality)

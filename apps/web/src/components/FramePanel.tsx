@@ -3,6 +3,7 @@ import {
   DEFAULT_COLOR_WALK_OPTIONS,
   DEFAULT_CORNER_MINIMAL_OPTIONS,
   DEFAULT_FILM_FRAME_OPTIONS,
+  DEFAULT_FREEFORM_OPTIONS,
   DEFAULT_LIQUID_GLASS_OPTIONS,
   DEFAULT_PALETTE_BAR_OPTIONS,
   type BackgroundMode,
@@ -10,13 +11,15 @@ import {
   type CornerMinimalOptions,
   type FilmFrameOptions,
   type FrameConfig,
+  type FreeformLayer,
   type LayoutMode,
   type LiquidGlassOptions,
   type PaletteBarOptions,
 } from '@silverfix/core'
 import { t } from '../i18n'
 import { selectActiveConfig, studioStore, useStudioStore } from '../store/useStudioStore'
-import { CloseIcon, ResetIcon, SwapIcon } from './Icons'
+import { CloseIcon, DuplicateIcon, ResetIcon, SwapIcon, TrashIcon } from './Icons'
+import { LutSealPanel } from './LutSealPanel'
 import { CollapsibleSection } from './ui/CollapsibleSection'
 import { SliderControl } from './ui/SliderControl'
 import { Switch } from './ui/Switch'
@@ -44,6 +47,7 @@ const LAYOUT_MODE_OPTIONS: ReadonlyArray<{
     | 'frame.layoutFilmFrame'
     | 'frame.layoutLiquidGlass'
     | 'frame.layoutCornerMinimal'
+    | 'frame.layoutFreeform'
 }> = [
   { id: 'centered', labelKey: 'frame.layoutCentered' },
   { id: 'split-bar', labelKey: 'frame.layoutSplitBar' },
@@ -52,6 +56,7 @@ const LAYOUT_MODE_OPTIONS: ReadonlyArray<{
   { id: 'film-frame', labelKey: 'frame.layoutFilmFrame' },
   { id: 'liquid-glass', labelKey: 'frame.layoutLiquidGlass' },
   { id: 'corner-minimal', labelKey: 'frame.layoutCornerMinimal' },
+  { id: 'freeform', labelKey: 'frame.layoutFreeform' },
 ]
 
 const BACKGROUND_MODE_OPTIONS: ReadonlyArray<{
@@ -172,6 +177,7 @@ function InteractivePaletteSwatchEditor() {
 export function FramePanel() {
   const locale = useStudioStore((s) => s.locale)
   const config = useStudioStore(selectActiveConfig)
+  const selectedFreeformLayerId = useStudioStore((s) => s.selectedFreeformLayerId)
 
   const idPrefix = useId()
   const resetHint = t(locale, 'slider.resetHint')
@@ -213,6 +219,11 @@ export function FramePanel() {
         next.liquidGlass = { ...DEFAULT_LIQUID_GLASS_OPTIONS }
       } else if (mode === 'corner-minimal' && !prev.cornerMinimal) {
         next.cornerMinimal = { ...DEFAULT_CORNER_MINIMAL_OPTIONS }
+      } else if (mode === 'freeform' && !prev.freeform) {
+        next.freeform = {
+          backgroundPaddingPercent: DEFAULT_FREEFORM_OPTIONS.backgroundPaddingPercent,
+          layers: [],
+        }
       }
       return next
     })
@@ -286,7 +297,28 @@ export function FramePanel() {
     (isClassicLayout && config.backgroundMode === 'solid') ||
     config.layoutMode === 'palette-bar' ||
     (config.layoutMode === 'film-frame' && filmFrameOpts.variant !== 'film-35mm') ||
-    config.layoutMode === 'liquid-glass'
+    config.layoutMode === 'liquid-glass' ||
+    config.layoutMode === 'freeform'
+
+  const freeformOpts = config.freeform ?? {
+    backgroundPaddingPercent: DEFAULT_FREEFORM_OPTIONS.backgroundPaddingPercent,
+    layers: [] as FreeformLayer[],
+  }
+  const selectedFreeformLayer =
+    freeformOpts.layers.find((l) => l.id === selectedFreeformLayerId) ?? null
+
+  const getFreeformKindLabel = (kind: FreeformLayer['kind']) => {
+    switch (kind) {
+      case 'text':
+        return t(locale, 'frame.freeformKindText')
+      case 'brand-logo':
+        return t(locale, 'frame.freeformKindLogo')
+      case 'palette-strip':
+        return t(locale, 'frame.freeformKindPalette')
+      case 'seal':
+        return t(locale, 'frame.freeformKindSeal')
+    }
+  }
 
   const showGrainSlider =
     isClassicLayout &&
@@ -918,6 +950,298 @@ export function FramePanel() {
         </CollapsibleSection>
       )}
 
+      {config.layoutMode === 'freeform' && (
+        <CollapsibleSection title={t(locale, 'frame.sectionFreeform')} defaultOpen>
+          <span className="sf-label-muted">{t(locale, 'viewport.freeformHint')}</span>
+
+          <SliderControl
+            id={`${idPrefix}-ff-pad`}
+            label={t(locale, 'frame.freeformPadding')}
+            value={freeformOpts.backgroundPaddingPercent}
+            min={0}
+            max={25}
+            step={0.5}
+            unit="%"
+            defaultValue={8}
+            resetTitle={resetHint}
+            onInteractionStart={snapshot}
+            onChange={(val) =>
+              studioStore.setConfig(
+                (prev) => ({
+                  ...prev,
+                  freeform: {
+                    backgroundPaddingPercent: val,
+                    layers: prev.freeform?.layers ?? [],
+                  },
+                }),
+                false,
+              )
+            }
+          />
+
+          <div className="sf-ff-add-grid">
+            <button
+              type="button"
+              className="sf-btn sf-btn-outline"
+              onClick={() => studioStore.addFreeformLayer('text')}
+            >
+              {t(locale, 'frame.freeformAddText')}
+            </button>
+            <button
+              type="button"
+              className="sf-btn sf-btn-outline"
+              onClick={() => studioStore.addFreeformLayer('brand-logo')}
+            >
+              {t(locale, 'frame.freeformAddLogo')}
+            </button>
+            <button
+              type="button"
+              className="sf-btn sf-btn-outline"
+              onClick={() => studioStore.addFreeformLayer('palette-strip')}
+            >
+              {t(locale, 'frame.freeformAddPalette')}
+            </button>
+            <button
+              type="button"
+              className="sf-btn sf-btn-outline"
+              onClick={() => studioStore.addFreeformLayer('seal')}
+            >
+              {t(locale, 'frame.freeformAddSeal')}
+            </button>
+          </div>
+
+          {freeformOpts.layers.length === 0 ? (
+            <span className="sf-label-muted">{t(locale, 'frame.freeformEmpty')}</span>
+          ) : (
+            <div className="sf-ff-layer-list">
+              {freeformOpts.layers.map((layer) => {
+                const active = layer.id === selectedFreeformLayerId
+                const previewText =
+                  layer.kind === 'text'
+                    ? (layer.template || '').slice(0, 18)
+                    : layer.kind === 'seal'
+                      ? layer.sealText || '银盐'
+                      : ''
+                return (
+                  <div key={layer.id} className="sf-ff-layer-item" data-active={active}>
+                    <button
+                      type="button"
+                      className="sf-ff-layer-select"
+                      onClick={() => studioStore.setSelectedFreeformLayerId(layer.id)}
+                    >
+                      <span className="sf-ff-layer-kind">{getFreeformKindLabel(layer.kind)}</span>
+                      {previewText && <span className="sf-ff-layer-preview">{previewText}</span>}
+                    </button>
+                    <button
+                      type="button"
+                      className="sf-icon-btn"
+                      style={{ width: '22px', height: '22px' }}
+                      title={t(locale, 'frame.freeformDuplicate')}
+                      aria-label={t(locale, 'frame.freeformDuplicate')}
+                      onClick={() => studioStore.duplicateFreeformLayer(layer.id)}
+                    >
+                      <DuplicateIcon size={11} />
+                    </button>
+                    <button
+                      type="button"
+                      className="sf-icon-btn"
+                      style={{ width: '22px', height: '22px' }}
+                      title={t(locale, 'frame.freeformDelete')}
+                      aria-label={t(locale, 'frame.freeformDelete')}
+                      onClick={() => studioStore.removeFreeformLayer(layer.id)}
+                    >
+                      <TrashIcon size={11} />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {selectedFreeformLayer && (
+            <div className="sf-ff-layer-inspector">
+              {selectedFreeformLayer.kind === 'text' && (
+                <>
+                  <div className="sf-field-col">
+                    <label htmlFor={`${idPrefix}-ffl-tpl`} className="sf-label-muted">
+                      {t(locale, 'frame.freeformTextTemplate')}
+                    </label>
+                    <input
+                      id={`${idPrefix}-ffl-tpl`}
+                      type="text"
+                      className="sf-input sf-input-mono"
+                      value={selectedFreeformLayer.template ?? ''}
+                      onChange={(e) =>
+                        studioStore.updateFreeformLayer(selectedFreeformLayer.id, {
+                          template: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <SliderControl
+                    id={`${idPrefix}-ffl-sz`}
+                    label={t(locale, 'frame.freeformTextSize')}
+                    value={selectedFreeformLayer.font?.sizePercent ?? 2.6}
+                    min={1}
+                    max={10}
+                    step={0.1}
+                    unit="%"
+                    defaultValue={2.6}
+                    resetTitle={resetHint}
+                    onInteractionStart={snapshot}
+                    onChange={(val) =>
+                      studioStore.updateFreeformLayer(
+                        selectedFreeformLayer.id,
+                        { font: { sizePercent: val } },
+                        false,
+                      )
+                    }
+                  />
+
+                  <div className="sf-row">
+                    <label htmlFor={`${idPrefix}-ffl-bold`} className="sf-label">
+                      {t(locale, 'frame.freeformTextBold')}
+                    </label>
+                    <Switch
+                      id={`${idPrefix}-ffl-bold`}
+                      checked={Boolean(selectedFreeformLayer.font?.bold)}
+                      onCheckedChange={(checked) =>
+                        studioStore.updateFreeformLayer(selectedFreeformLayer.id, {
+                          font: { bold: checked },
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="sf-row">
+                    <span className="sf-label">{t(locale, 'frame.freeformTextColor')}</span>
+                    <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                      <input
+                        type="color"
+                        className="sf-color-picker"
+                        value={
+                          selectedFreeformLayer.font?.color &&
+                          /^#[0-9a-f]{6}$/i.test(selectedFreeformLayer.font.color)
+                            ? selectedFreeformLayer.font.color
+                            : '#18181b'
+                        }
+                        aria-label={t(locale, 'frame.freeformTextColor')}
+                        onChange={(e) =>
+                          studioStore.updateFreeformLayer(selectedFreeformLayer.id, {
+                            font: { color: e.target.value },
+                          })
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="sf-btn sf-btn-outline"
+                        style={{ height: '24px', fontSize: '10.5px' }}
+                        onClick={() =>
+                          studioStore.updateFreeformLayer(selectedFreeformLayer.id, {
+                            font: { color: 'auto' },
+                          })
+                        }
+                      >
+                        {t(locale, 'templates.autoColor')}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {selectedFreeformLayer.kind === 'seal' && (
+                <>
+                  <div className="sf-field-col">
+                    <label htmlFor={`${idPrefix}-ffl-seal-text`} className="sf-label-muted">
+                      {t(locale, 'frame.freeformSealText')}
+                    </label>
+                    <input
+                      id={`${idPrefix}-ffl-seal-text`}
+                      type="text"
+                      maxLength={4}
+                      className="sf-input"
+                      value={selectedFreeformLayer.sealText ?? ''}
+                      placeholder="银盐"
+                      onChange={(e) =>
+                        studioStore.updateFreeformLayer(selectedFreeformLayer.id, {
+                          sealText: e.target.value.slice(0, 4),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="sf-field-col">
+                    <span className="sf-label-muted">{t(locale, 'frame.freeformSealStyle')}</span>
+                    <div className="sf-segmented">
+                      <button
+                        type="button"
+                        className="sf-segmented-btn"
+                        data-active={selectedFreeformLayer.sealStyle !== 'baiwen'}
+                        onClick={() =>
+                          studioStore.updateFreeformLayer(selectedFreeformLayer.id, {
+                            sealStyle: 'zhuwen',
+                          })
+                        }
+                      >
+                        {t(locale, 'seal.styleZhuwen')}
+                      </button>
+                      <button
+                        type="button"
+                        className="sf-segmented-btn"
+                        data-active={selectedFreeformLayer.sealStyle === 'baiwen'}
+                        onClick={() =>
+                          studioStore.updateFreeformLayer(selectedFreeformLayer.id, {
+                            sealStyle: 'baiwen',
+                          })
+                        }
+                      >
+                        {t(locale, 'seal.styleBaiwen')}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <SliderControl
+                id={`${idPrefix}-ffl-scale`}
+                label={t(locale, 'frame.freeformScale')}
+                value={selectedFreeformLayer.scale ?? 1}
+                min={0.2}
+                max={3.0}
+                step={0.05}
+                unit="×"
+                defaultValue={1}
+                resetTitle={resetHint}
+                onInteractionStart={snapshot}
+                onChange={(val) =>
+                  studioStore.updateFreeformLayer(selectedFreeformLayer.id, { scale: val }, false)
+                }
+              />
+
+              <SliderControl
+                id={`${idPrefix}-ffl-opacity`}
+                label={t(locale, 'frame.freeformOpacity')}
+                value={Math.round((selectedFreeformLayer.opacity ?? 1) * 100)}
+                min={5}
+                max={100}
+                step={1}
+                unit="%"
+                defaultValue={100}
+                resetTitle={resetHint}
+                onInteractionStart={snapshot}
+                onChange={(val) =>
+                  studioStore.updateFreeformLayer(
+                    selectedFreeformLayer.id,
+                    { opacity: Number((val / 100).toFixed(2)) },
+                    false,
+                  )
+                }
+              />
+            </div>
+          )}
+        </CollapsibleSection>
+      )}
+
       <CollapsibleSection title={t(locale, 'frame.sectionGeometry')} defaultOpen={isClassicLayout}>
         <SliderControl
           id={`${idPrefix}-width`}
@@ -1237,6 +1561,8 @@ export function FramePanel() {
           </div>
         </CollapsibleSection>
       )}
+
+      <LutSealPanel />
     </div>
   )
 }

@@ -6,6 +6,18 @@ import type {
   SplitBarLayoutRect,
 } from '../types'
 
+export interface FreeformLayoutRect {
+  canvasWidth: number
+  canvasHeight: number
+  mainX: number
+  mainY: number
+  mainWidth: number
+  mainHeight: number
+  paddingPx: number
+  scale: number
+  clamped: boolean
+}
+
 export const DEFAULT_MAX_CANVAS_EDGE = 16384
 export const DEFAULT_MAX_CANVAS_PIXELS = 100_000_000
 export const TEXT_BOTTOM_OFFSET_RATIO = 0.027
@@ -369,6 +381,74 @@ export function computeSplitBarLayout(
     barY: Math.round(barY * s),
     barHeight: Math.max(1, Math.round(barHeight * s)),
     paddingX: Math.round(paddingX * s),
+    scale: s,
+    clamped: true,
+  }
+}
+
+/**
+ * Computes Freeform Canvas layout geometry fitting the main photo cleanly inside
+ * `freeform.backgroundPaddingPercent` (default 8%) with optional aspect ratio framing
+ * and Canvas safety guard clamping.
+ */
+export function computeFreeformLayout(
+  imgSize: ImageSize,
+  config: FrameConfig,
+  guard?: { maxEdge?: number; maxPixels?: number },
+): FreeformLayoutRect {
+  const imgW = Math.max(1, Math.round(imgSize.width))
+  const imgH = Math.max(1, Math.round(imgSize.height))
+  const shortEdge = Math.min(imgW, imgH)
+
+  const rawPad = config.freeform?.backgroundPaddingPercent ?? 8
+  const padPercent = Math.max(0, Math.min(40, Number.isFinite(rawPad) ? rawPad : 8))
+  const padPx = Math.round(shortEdge * (padPercent / 100))
+
+  let canvasWidth = imgW + padPx * 2
+  let canvasHeight = imgH + padPx * 2
+
+  if (config.aspectRatioEnabled && config.aspectRatio.w > 0 && config.aspectRatio.h > 0) {
+    const arMax = Math.max(config.aspectRatio.w, config.aspectRatio.h)
+    const arMin = Math.min(config.aspectRatio.w, config.aspectRatio.h)
+    const targetRatio = imgW >= imgH ? arMax / arMin : arMin / arMax
+    const currentRatio = canvasWidth / Math.max(1, canvasHeight)
+    if (currentRatio >= targetRatio) {
+      canvasHeight = Math.max(canvasHeight, Math.round(canvasWidth / targetRatio))
+    } else {
+      canvasWidth = Math.max(canvasWidth, Math.round(canvasHeight * targetRatio))
+    }
+  } else if (config.landscapeOutput && canvasWidth < canvasHeight) {
+    const targetRatio = canvasHeight / Math.max(1, canvasWidth)
+    canvasWidth = Math.max(canvasWidth, Math.round(canvasHeight * targetRatio))
+  }
+
+  const mainX = Math.round((canvasWidth - imgW) / 2)
+  const mainY = Math.round((canvasHeight - imgH) / 2)
+
+  const guarded = applyCanvasSafetyGuard(canvasWidth, canvasHeight, guard?.maxEdge, guard?.maxPixels)
+  if (!guarded.clamped) {
+    return {
+      canvasWidth: guarded.width,
+      canvasHeight: guarded.height,
+      mainX,
+      mainY,
+      mainWidth: imgW,
+      mainHeight: imgH,
+      paddingPx: padPx,
+      scale: 1,
+      clamped: false,
+    }
+  }
+
+  const s = guarded.scale
+  return {
+    canvasWidth: guarded.width,
+    canvasHeight: guarded.height,
+    mainX: Math.round(mainX * s),
+    mainY: Math.round(mainY * s),
+    mainWidth: Math.max(1, Math.round(imgW * s)),
+    mainHeight: Math.max(1, Math.round(imgH * s)),
+    paddingPx: Math.round(padPx * s),
     scale: s,
     clamped: true,
   }

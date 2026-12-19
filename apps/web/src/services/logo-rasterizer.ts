@@ -263,6 +263,13 @@ export async function collectReferencedAssets(
           config.cornerMinimal?.secondaryTemplate ?? DEFAULT_CORNER_MINIMAL_OPTIONS.secondaryTemplate,
         )
         break
+      case 'freeform':
+        for (const layer of config.freeform?.layers || []) {
+          if (layer?.kind === 'text' && layer.template) {
+            list.push(layer.template)
+          }
+        }
+        break
     }
     return list.filter((tpl): tpl is string => typeof tpl === 'string' && tpl.trim().length > 0)
   }
@@ -280,11 +287,15 @@ export async function collectReferencedAssets(
     enqueueBrandPaths(mergedBrandInfo, enqueue)
   }
 
-  // Always enqueue resolved brand SVGs (both dark & light) across all 7 layout modes
+  // Always enqueue resolved brand SVGs (both dark & light) across all 8 layout modes
+  const hasFreeformBrandLogo =
+    config.layoutMode === 'freeform' &&
+    Boolean(config.freeform?.layers?.some((layer) => layer?.kind === 'brand-logo'))
   const needsExplicitBrandEmblem =
     (config.layoutMode === 'liquid-glass' && config.liquidGlass?.showBrandLogo !== false) ||
     (config.layoutMode === 'corner-minimal' && config.cornerMinimal?.showBrandLogo !== false) ||
     (config.layoutMode === 'split-bar' && config.splitBar?.showBrandLogo !== false) ||
+    hasFreeformBrandLogo ||
     config.layoutMode === 'palette-bar' ||
     config.layoutMode === 'color-walk' ||
     config.layoutMode === 'film-frame' ||
@@ -292,6 +303,18 @@ export async function collectReferencedAssets(
 
   if (needsExplicitBrandEmblem) {
     enqueueAllResolvedBrands()
+  }
+
+  // Enqueue custom seal stamp images (freeform seal layers & global seal overlay)
+  if (config.layoutMode === 'freeform' && config.freeform?.layers) {
+    for (const layer of config.freeform.layers) {
+      if (layer?.kind === 'seal' && layer.sealImageUrl) {
+        enqueue(layer.sealImageUrl)
+      }
+    }
+  }
+  if (config.seal?.enabled && config.seal.imageUrl) {
+    enqueue(config.seal.imageUrl)
   }
 
   const allFieldOverrides = [

@@ -44,6 +44,7 @@ const MONO_FONT_STACK = "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, M
 
 export interface EditorialRenderParams {
   source: ImageDrawable
+  photoSource?: ImageDrawable
   workSize: ImageSize
   exif: ExifData
   config: FrameConfig
@@ -587,9 +588,10 @@ export async function renderPaletteBarLayout(
       ? Math.min(mainW / 2, mainH / 2, Math.round(Math.min(mainW, mainH) * (config.radius / 1000)))
       : 0
 
+  const photoDrawable = params.photoSource ?? source
   drawPhotoRect(
     ctx,
-    source,
+    photoDrawable,
     mainX,
     mainY,
     mainW,
@@ -829,7 +831,7 @@ export async function renderColorWalkLayout(
   // Draw full-width photo below header
   drawPhotoRect(
     ctx,
-    source,
+    params.photoSource ?? source,
     mainX,
     mainY,
     mainW,
@@ -1084,7 +1086,7 @@ export async function renderFilmFrameLayout(
 
     drawPhotoRect(
       ctx,
-      source,
+      params.photoSource ?? source,
       mainX,
       mainY,
       mainW,
@@ -1182,7 +1184,7 @@ export async function renderFilmFrameLayout(
 
     drawPhotoRect(
       ctx,
-      source,
+      params.photoSource ?? source,
       mainX,
       mainY,
       mainW,
@@ -1285,7 +1287,7 @@ export async function renderFilmFrameLayout(
   const gateRadius = config.radiusEnabled ? Math.max(1, Math.round(Math.min(mainW, mainH) * 0.004)) : 0
   drawPhotoRect(
     ctx,
-    source,
+    params.photoSource ?? source,
     mainX,
     mainY,
     mainW,
@@ -1454,9 +1456,10 @@ export async function renderLiquidGlassLayout(
     ctx.restore()
   }
 
+  const photoDrawable = params.photoSource ?? source
   drawPhotoRect(
     ctx,
-    source,
+    photoDrawable,
     mainX,
     mainY,
     mainW,
@@ -1510,7 +1513,7 @@ export async function renderLiquidGlassLayout(
   const { ctx: glassCtx } = acquire2DContext(glassCanvas, actualColorSpace)
   glassCtx.imageSmoothingEnabled = true
   glassCtx.imageSmoothingQuality = 'high'
-  glassCtx.drawImage(source, cropSx, cropSy, cropSw, cropSh, 0, 0, bw, bh)
+  glassCtx.drawImage(photoDrawable, cropSx, cropSy, cropSw, cropSh, 0, 0, bw, bh)
 
   let avgBackdropBrightness = 110
   if (typeof glassCtx.getImageData === 'function' && typeof glassCtx.putImageData === 'function') {
@@ -1766,7 +1769,7 @@ export async function renderCornerMinimalLayout(
 
   drawPhotoRect(
     ctx,
-    source,
+    params.photoSource ?? source,
     0,
     0,
     canvasW,

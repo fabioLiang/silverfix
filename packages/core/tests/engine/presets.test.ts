@@ -28,8 +28,8 @@ describe('Built-in Presets & Schema Validator', () => {
     expect(a.fieldOverrides.Location).toBeDefined()
   })
 
-  it('defines all 20 curated built-in presets across all 5 categories passing schema round-trip validation', () => {
-    expect(BUILTIN_PRESETS).toHaveLength(20)
+  it('defines all 22 curated built-in presets across all 5 categories passing schema round-trip validation', () => {
+    expect(BUILTIN_PRESETS).toHaveLength(22)
 
     const classicIds = [
       'classic-blur',
@@ -39,6 +39,7 @@ describe('Built-in Presets & Schema Validator', () => {
       'master-split-dark',
       'cinema-landscape',
     ]
+    const v3Ids = ['freeform-editorial', 'freeform-minimal-chop']
     expect(BUILTIN_PRESETS.slice(0, 6).map((p) => p.id)).toEqual(classicIds)
 
     const categoryCounts = new Map<PresetCategory, number>()
@@ -56,6 +57,10 @@ describe('Built-in Presets & Schema Validator', () => {
       if (classicIds.includes(preset.id)) {
         expect(preset.schemaVersion).toBe(1)
         expect(preset.category).toBe('classic')
+      } else if (v3Ids.includes(preset.id)) {
+        expect(preset.schemaVersion).toBe(3)
+        expect(preset.category).toBe('editorial')
+        expect(preset.config.layoutMode).toBe('freeform')
       } else {
         expect(preset.schemaVersion).toBe(2)
       }
@@ -82,7 +87,7 @@ describe('Built-in Presets & Schema Validator', () => {
     }
     expect(categoryCounts.get('classic')).toBe(6)
     expect(categoryCounts.get('palette')).toBe(4)
-    expect(categoryCounts.get('editorial')).toBe(5)
+    expect(categoryCounts.get('editorial')).toBe(7)
     expect(categoryCounts.get('glass')).toBe(3)
     expect(categoryCounts.get('minimal')).toBe(2)
   })
@@ -93,7 +98,7 @@ describe('Built-in Presets & Schema Validator', () => {
 
     const validObj = JSON.parse(serializePreset(BUILTIN_PRESETS[0]))
 
-    const wrongVersion = { ...validObj, schemaVersion: 3 }
+    const wrongVersion = { ...validObj, schemaVersion: 4 }
     expect(validatePresetJson(JSON.stringify(wrongVersion)).ok).toBe(false)
 
     const zeroVersion = { ...validObj, schemaVersion: 0 }
@@ -257,6 +262,52 @@ describe('Built-in Presets & Schema Validator', () => {
     if (v2LineValidated.ok) {
       expect(v2LineValidated.preset.config.templates[0].font.cjkFontFamily).toBe('Source Han Sans SC')
     }
+  })
+
+  it('validates schemaVersion 3 optional freeform, lut, and seal fields safely', () => {
+    const base = BUILTIN_PRESETS[0]
+    const v3Preset = {
+      ...base,
+      schemaVersion: 3 as const,
+      config: {
+        ...base.config,
+        lut: { enabled: true, presetId: 'portra-400', intensity: 65 },
+        seal: {
+          enabled: true,
+          text: '银盐',
+          style: 'zhuwen' as const,
+          position: 'bottom-right' as const,
+          sizePercent: 6,
+          opacity: 0.9,
+        },
+      },
+    }
+
+    const json = serializePreset(v3Preset)
+    expect(JSON.parse(json).schemaVersion).toBe(3)
+    expect(validatePresetJson(json).ok).toBe(true)
+
+    const badLut = {
+      ...v3Preset,
+      config: { ...v3Preset.config, lut: { enabled: true, presetId: 'portra-400', intensity: 140 } },
+    }
+    expect(validatePresetJson(JSON.stringify(badLut)).ok).toBe(false)
+
+    const badSeal = {
+      ...v3Preset,
+      config: { ...v3Preset.config, seal: { ...v3Preset.config.seal, style: 'invalid' } },
+    }
+    expect(validatePresetJson(JSON.stringify(badSeal)).ok).toBe(false)
+
+    const badFreeform = {
+      ...v3Preset,
+      config: {
+        ...v3Preset.config,
+        layoutMode: 'freeform',
+        freeform: { backgroundPaddingPercent: 99, layers: [] },
+      },
+    }
+    expect(validatePresetJson(JSON.stringify(badFreeform)).ok).toBe(false)
   })
 })
 

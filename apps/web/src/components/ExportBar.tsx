@@ -1,14 +1,16 @@
 import { useMemo, useRef, useState } from 'react'
 import { t } from '../i18n'
+import { copyBlobToClipboard } from '../services/clipboard'
 import {
   exportBatchAsZip,
   exportBatchToDirectory,
   isDirectoryPickerSupported,
 } from '../services/export/batch-exporter'
 import { exportSinglePhoto, getExportFileName } from '../services/export/single-export'
+import { renderFullResolution } from '../services/render-bridge'
 import { selectActiveConfig, studioStore, useStudioStore } from '../store/useStudioStore'
 import type { ColorSpaceMode, ExportFormat } from '../types/studio'
-import { ArchiveIcon, CloseIcon, DownloadIcon, FolderIcon, GridSliceIcon } from './Icons'
+import { ArchiveIcon, CloseIcon, CopyIcon, DownloadIcon, FolderIcon, GridSliceIcon } from './Icons'
 import { SliderControl } from './ui/SliderControl'
 import { Switch } from './ui/Switch'
 
@@ -40,6 +42,7 @@ export function ExportBar() {
   const batchProgress = useStudioStore((s) => s.batchProgress)
 
   const [exporting, setExporting] = useState(false)
+  const [copying, setCopying] = useState(false)
   const abortControllerRef = useRef<AbortController | null>(null)
   const dirPickerSupported = useMemo(() => isDirectoryPickerSupported(), [])
 
@@ -86,6 +89,37 @@ export function ExportBar() {
       studioStore.pushToast('error', t(locale, 'toast.exportFailed', { error: msg }))
     } finally {
       setExporting(false)
+    }
+  }
+
+  const handleCopyImage = async () => {
+    if (!selectedPhoto || exporting || copying || batchProgress?.active) {
+      return
+    }
+    setCopying(true)
+    try {
+      const result = await renderFullResolution(selectedPhoto, activeConfig, {
+        format: 'image/png',
+        quality: 100,
+        customFonts: customFontPayloads.length > 0 ? customFontPayloads : undefined,
+        colorSpace: exportOptions.colorSpace,
+        preserveExif: false,
+        stripGps: true,
+        preserveIccProfile: exportOptions.preserveIccProfile,
+      })
+      const copyRes = await copyBlobToClipboard(result.blob)
+      if (copyRes.ok) {
+        studioStore.pushToast('success', t(locale, 'export.copiedToast'))
+      } else if (copyRes.reason === 'denied') {
+        studioStore.pushToast('error', t(locale, 'export.copyDenied'))
+      } else {
+        studioStore.pushToast('error', t(locale, 'export.copyUnsupported'))
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      studioStore.pushToast('error', t(locale, 'export.copyFailedToast', { error: msg }))
+    } finally {
+      setCopying(false)
     }
   }
 
@@ -278,19 +312,33 @@ export function ExportBar() {
         </div>
       </div>
 
-      <button
-        type="button"
-        className="sf-btn-primary"
-        style={{ width: '100%' }}
-        disabled={!selectedPhoto || exporting || batchActive}
-        onClick={() => void handleExport()}
-        data-testid="export-cta"
-      >
-        <DownloadIcon size={13} />
-        <span>
-          {exporting ? t(locale, 'export.ctaExporting') : t(locale, 'export.ctaSingle')}
-        </span>
-      </button>
+      <div className="sf-export-cta-row">
+        <button
+          type="button"
+          className="sf-btn-primary"
+          style={{ flex: '1 1 auto' }}
+          disabled={!selectedPhoto || exporting || copying || batchActive}
+          onClick={() => void handleExport()}
+          data-testid="export-cta"
+        >
+          <DownloadIcon size={13} />
+          <span>
+            {exporting ? t(locale, 'export.ctaExporting') : t(locale, 'export.ctaSingle')}
+          </span>
+        </button>
+        <button
+          type="button"
+          className="sf-btn sf-btn-outline sf-export-copy-btn"
+          disabled={!selectedPhoto || exporting || copying || batchActive}
+          onClick={() => void handleCopyImage()}
+          title={t(locale, 'export.copyImage')}
+          aria-label={t(locale, 'export.copyImage')}
+          data-testid="export-copy-btn"
+        >
+          <CopyIcon size={12} />
+          <span>{copying ? t(locale, 'export.copying') : t(locale, 'export.copyImage')}</span>
+        </button>
+      </div>
 
       {batchActive && batchProgress ? (
         <div className="sf-progress-box" data-testid="batch-progress">

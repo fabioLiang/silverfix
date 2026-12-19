@@ -4,9 +4,11 @@ import {
   CompareIcon,
   FontIcon,
   GitHubIcon,
+  KeyboardIcon,
   MoonIcon,
   RedoIcon,
   ResetIcon,
+  ShareIcon,
   SilverFixMark,
   SunIcon,
   UndoIcon,
@@ -156,6 +158,18 @@ export function HeaderBar() {
         <button
           type="button"
           className="sf-btn sf-btn-outline"
+          onClick={() => studioStore.setActiveModal('share')}
+          title={t(locale, 'share.openBtn')}
+          aria-label={t(locale, 'share.openBtn')}
+          data-testid="header-share-btn"
+        >
+          <ShareIcon size={13} />
+          <span className="sf-btn-label">{t(locale, 'header.share')}</span>
+        </button>
+
+        <button
+          type="button"
+          className="sf-btn sf-btn-outline"
           onClick={() => studioStore.setActiveModal('fonts')}
           title={t(locale, 'header.fonts')}
           aria-label={t(locale, 'header.fonts')}
@@ -163,6 +177,17 @@ export function HeaderBar() {
         >
           <FontIcon size={13} />
           <span className="sf-btn-label">{t(locale, 'header.fonts')}</span>
+        </button>
+
+        <button
+          type="button"
+          className="sf-icon-btn sf-header-hide-sm"
+          onClick={() => studioStore.setActiveModal('shortcuts')}
+          title={t(locale, 'header.shortcuts')}
+          aria-label={t(locale, 'header.shortcuts')}
+          data-testid="header-shortcuts-btn"
+        >
+          <KeyboardIcon size={13} />
         </button>
 
         <button

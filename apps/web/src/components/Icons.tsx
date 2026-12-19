@@ -282,4 +282,75 @@ export function GridSliceIcon({ size = 13, ...props }: IconProps) {
   )
 }
 
+export function ShareIcon({ size = 13, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <circle cx="12" cy="3.5" r="1.7" />
+      <circle cx="4" cy="8" r="1.7" />
+      <circle cx="12" cy="12.5" r="1.7" />
+      <line x1="5.5" y1="7.1" x2="10.4" y2="4.4" />
+      <line x1="5.5" y1="8.9" x2="10.4" y2="11.6" />
+    </svg>
+  )
+}
 
+export function KeyboardIcon({ size = 13, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <rect x="1.8" y="3.5" width="12.4" height="9" rx="1" />
+      <line x1="4.2" y1="6.3" x2="5.4" y2="6.3" />
+      <line x1="7.4" y1="6.3" x2="8.6" y2="6.3" />
+      <line x1="10.6" y1="6.3" x2="11.8" y2="6.3" />
+      <line x1="4.8" y1="9.7" x2="11.2" y2="9.7" />
+    </svg>
+  )
+}
+
+export function CheckIcon({ size = 13, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M3 8.2L6.4 11.6L13 4.6" />
+    </svg>
+  )
+}
+
+export function StampIcon({ size = 13, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="0.8" />
+      <line x1="5.5" y1="5.5" x2="10.5" y2="5.5" />
+      <line x1="8" y1="5.5" x2="8" y2="10.5" />
+      <line x1="5.5" y1="10.5" x2="10.5" y2="10.5" />
+    </svg>
+  )
+}
+
+export function TypeIcon({ size = 13, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M3 4.2V3H13V4.2" />
+      <line x1="8" y1="3" x2="8" y2="13" />
+      <line x1="5.8" y1="13" x2="10.2" y2="13" />
+    </svg>
+  )
+}
+
+export function PaletteIcon({ size = 13, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <rect x="2" y="5" width="12" height="6" rx="0.6" />
+      <line x1="5" y1="5" x2="5" y2="11" />
+      <line x1="8" y1="5" x2="8" y2="11" />
+      <line x1="11" y1="5" x2="11" y2="11" />
+    </svg>
+  )
+}
+
+export function DuplicateIcon({ size = 13, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <rect x="5.5" y="5.5" width="8" height="8" rx="0.8" />
+      <path d="M10.5 5.5V2.5H2.5V10.5H5.5" />
+    </svg>
+  )
+}

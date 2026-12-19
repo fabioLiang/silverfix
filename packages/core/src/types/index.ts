@@ -6,11 +6,12 @@ export type LayoutMode =
   | 'film-frame'
   | 'liquid-glass'
   | 'corner-minimal'
+  | 'freeform'
 export type ExportFormat = 'image/jpeg' | 'image/png' | 'image/webp'
 export type CaseTransform = 'default' | 'uppercase' | 'lowercase'
 export type VerticalAlign = 'baseline' | 'center'
 export type BackgroundMode = 'blur' | 'solid' | 'palette-gradient'
-export type SchemaVersion = 1 | 2
+export type SchemaVersion = 1 | 2 | 3
 export type ColorSpaceMode = 'auto' | 'srgb' | 'display-p3'
 export type ResolvedColorSpace = 'srgb' | 'display-p3'
 export type PresetCategory = 'classic' | 'palette' | 'editorial' | 'glass' | 'minimal'
@@ -163,6 +164,47 @@ export interface CornerMinimalOptions {
   marginPercent: number
 }
 
+export type FreeformLayerKind = 'text' | 'brand-logo' | 'palette-strip' | 'seal'
+export type SealStyle = 'zhuwen' | 'baiwen'
+
+export interface FreeformLayer {
+  id: string
+  kind: FreeformLayerKind
+  xPercent: number // 0–100 relative to final canvas width
+  yPercent: number // 0–100 relative to final canvas height
+  scale: number    // 0.2–3.0
+  opacity: number  // 0–1
+  rotationDeg?: number
+  template?: string
+  font?: Partial<FontStyle>
+  sealText?: string
+  sealStyle?: SealStyle
+  sealImageUrl?: string
+}
+
+export interface FreeformOptions {
+  backgroundPaddingPercent: number
+  layers: FreeformLayer[]
+}
+
+export interface LutConfig {
+  enabled: boolean
+  presetId: string | null // built-in preset ID or 'custom'
+  customName?: string
+  customCubeText?: string
+  intensity: number       // 0–100 (%)
+}
+
+export interface SealStampOptions {
+  enabled: boolean
+  text: string
+  style: SealStyle
+  position: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left'
+  sizePercent: number
+  opacity: number
+  imageUrl?: string
+}
+
 export interface UltraHdrGainMapMetadata {
   gainMapMin: number
   gainMapMax: number
@@ -228,6 +270,9 @@ export interface FrameConfig {
   filmFrame?: FilmFrameOptions
   liquidGlass?: LiquidGlassOptions
   cornerMinimal?: CornerMinimalOptions
+  freeform?: FreeformOptions
+  lut?: LutConfig
+  seal?: SealStampOptions
 }
 
 export interface ExportOptions {

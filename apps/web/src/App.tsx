@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BUILTIN_PRESETS } from '@silverfix/core'
+import { BUILTIN_PRESETS, decodePresetShareHash } from '@silverfix/core'
+import { tinykeys } from 'tinykeys'
 import { ExifEditorPanel } from './components/ExifEditorPanel'
 import { ExportBar } from './components/ExportBar'
 import { FilmstripSidebar } from './components/FilmstripSidebar'
@@ -11,14 +12,18 @@ import { CloseIcon, UploadIcon } from './components/Icons'
 import { InspectorPanel, PresetSelectorGrid, StyleScopeBar } from './components/InspectorPanel'
 import { LiveCanvasViewport } from './components/LiveCanvasViewport'
 import { PresetManagerModal } from './components/PresetManagerModal'
+import { SharePresetModal } from './components/SharePresetModal'
+import { ShortcutsModal } from './components/ShortcutsModal'
 import { TemplateEditorPanel } from './components/TemplateEditorPanel'
 import { ToastContainer } from './components/ToastContainer'
 import { t } from './i18n'
+import { extractImagesFromClipboard } from './services/clipboard'
 import { isSupportedImportFile } from './services/decode/format-decoder'
+import { exportSinglePhoto, getExportFileName } from './services/export/single-export'
 import { extractImageFilesFromZip, isZipFile } from './services/import/zip-reader'
 import { createPhotoItemFromFile, loadBuiltinSamples } from './services/samples'
 import { listLogos, listPresets, loadAndRegisterAllFonts } from './services/storage/asset-db'
-import { studioStore, useStudioStore } from './store/useStudioStore'
+import { selectActiveConfig, studioStore, useStudioStore } from './store/useStudioStore'
 import type { MobileSheetTab, PhotoItem } from './types/studio'
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -240,6 +245,84 @@ export default function App() {
     }
   }, [])
 
+  // Initial mount: decode shared preset from URL hash (#preset=...)
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+    const rawHash = window.location.hash
+    if (!rawHash || !rawHash.startsWith('#preset=')) {
+      return
+    }
+
+    const decoded = decodePresetShareHash(rawHash)
+    const activeLocale = studioStore.getState().locale
+    if (!decoded) {
+      studioStore.pushToast('error', t(activeLocale, 'toast.sharedPresetInvalid'))
+      return
+    }
+
+    studioStore.applySharedPresetConfig(decoded.configPatch)
+    const label = decoded.name?.trim()
+    studioStore.pushToast(
+      'success',
+      label
+        ? t(activeLocale, 'toast.sharedPresetLoaded', { name: label })
+        : t(activeLocale, 'toast.sharedPresetLoadedAnon'),
+      {
+        label: t(activeLocale, 'toast.sharedPresetUndo'),
+        onAction: () => {
+          if (studioStore.undo()) {
+            studioStore.pushToast('info', t(studioStore.getState().locale, 'toast.undone'))
+          }
+        },
+      },
+    )
+
+    try {
+      const cleanUrl = `${window.location.pathname}${window.location.search}`
+      window.history.replaceState(null, '', cleanUrl)
+    } catch {
+      // Ignore restricted history API environments
+    }
+  }, [])
+
+  // Global clipboard image paste workflow (Ctrl+V / Cmd+V)
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      if (isEditableElement(e.target)) {
+        return
+      }
+      const files = extractImagesFromClipboard(e)
+      if (files.length === 0) {
+        return
+      }
+      e.preventDefault()
+      void (async () => {
+        const activeLocale = studioStore.getState().locale
+        const imported: PhotoItem[] = []
+        for (const file of files) {
+          try {
+            const item = await createPhotoItemFromFile(file, file.name, false, activeLocale)
+            imported.push(item)
+          } catch {
+            // Skip undecodable clipboard images
+          }
+        }
+        if (imported.length > 0) {
+          studioStore.addPhotos(imported, true)
+          studioStore.pushToast(
+            'success',
+            t(activeLocale, 'toast.clipboardImported', { count: imported.length }),
+          )
+        }
+      })()
+    }
+
+    window.addEventListener('paste', handlePaste)
+    return () => window.removeEventListener('paste', handlePaste)
+  }, [])
+
   // Safety guard: if photos were cleared before initial render completed
   useEffect(() => {
     if (samplesLoaded && !hasSelectedPhoto && !initialRenderDone) {
@@ -247,50 +330,161 @@ export default function App() {
     }
   }, [samplesLoaded, hasSelectedPhoto, initialRenderDone])
 
-  // Global keyboard shortcuts: Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z, \, Escape
+  // Global darkroom keyboard shortcuts via tinykeys + Hold-Space original compare
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && studioStore.getState().mobileSheet !== 'none') {
-        e.preventDefault()
-        studioStore.setMobileSheet('none')
+    const triggerQuickExport = () => {
+      const s = studioStore.getState()
+      const photo = s.photos.find((p) => p.id === s.selectedPhotoId)
+      if (!photo || s.batchProgress?.active) {
         return
       }
+      const activeConfig = selectActiveConfig(s)
+      const customFontPayloads = s.customFonts.map((f) => ({
+        family: f.family,
+        buffer: f.buffer,
+      }))
+      void exportSinglePhoto(
+        photo,
+        activeConfig,
+        s.exportFormat,
+        s.exportQuality,
+        customFontPayloads.length > 0 ? customFontPayloads : undefined,
+        s.exportOptions,
+      )
+        .then((result) => {
+          const fileName = getExportFileName(photo.fileName, s.exportFormat)
+          studioStore.pushToast(
+            'success',
+            t(studioStore.getState().locale, 'toast.exportDone', {
+              fileName,
+              width: result.width,
+              height: result.height,
+              ms: result.renderMs,
+            }),
+          )
+        })
+        .catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : String(err)
+          studioStore.pushToast(
+            'error',
+            t(studioStore.getState().locale, 'toast.exportFailed', { error: msg }),
+          )
+        })
+    }
 
-      if (isEditableElement(e.target)) {
-        return
-      }
-
-      const mod = e.metaKey || e.ctrlKey
-      if (mod && e.key.toLowerCase() === 'z') {
-        e.preventDefault()
-        if (e.shiftKey) {
-          if (studioStore.redo()) {
-            studioStore.pushToast('info', t(studioStore.getState().locale, 'toast.redone'))
-          }
-        } else if (studioStore.undo()) {
-          studioStore.pushToast('info', t(studioStore.getState().locale, 'toast.undone'))
-        }
-        return
-      }
-
-      if (mod && e.key.toLowerCase() === 'y') {
-        e.preventDefault()
-        if (studioStore.redo()) {
-          studioStore.pushToast('info', t(studioStore.getState().locale, 'toast.redone'))
-        }
-        return
-      }
-
-      if (!mod && !e.altKey && e.key === '\\') {
-        if (studioStore.getState().selectedPhotoId) {
-          e.preventDefault()
-          studioStore.toggleCompareMode()
-        }
+    const doUndo = (e: KeyboardEvent) => {
+      e.preventDefault()
+      if (studioStore.undo()) {
+        studioStore.pushToast('info', t(studioStore.getState().locale, 'toast.undone'))
       }
     }
 
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    const doRedo = (e: KeyboardEvent) => {
+      e.preventDefault()
+      if (studioStore.redo()) {
+        studioStore.pushToast('info', t(studioStore.getState().locale, 'toast.redone'))
+      }
+    }
+
+    const toggleShortcutsModal = (e: KeyboardEvent) => {
+      e.preventDefault()
+      const cur = studioStore.getState().activeModal
+      studioStore.setActiveModal(cur === 'shortcuts' ? 'none' : 'shortcuts')
+    }
+
+    const unsubscribeKeys = tinykeys(
+      window,
+      {
+        '$mod+z': doUndo,
+        '$mod+Shift+z': doRedo,
+        '$mod+y': doRedo,
+        '$mod+s': (e) => {
+          e.preventDefault()
+          triggerQuickExport()
+        },
+        ArrowLeft: (e) => {
+          if (e.target instanceof HTMLElement && e.target.closest('.sf-freeform-overlay, .sf-curtain-divider')) {
+            return
+          }
+          if (studioStore.getState().activeModal !== 'none') {
+            return
+          }
+          if (studioStore.selectAdjacentPhoto(-1)) {
+            e.preventDefault()
+          }
+        },
+        ArrowRight: (e) => {
+          if (e.target instanceof HTMLElement && e.target.closest('.sf-freeform-overlay, .sf-curtain-divider')) {
+            return
+          }
+          if (studioStore.getState().activeModal !== 'none') {
+            return
+          }
+          if (studioStore.selectAdjacentPhoto(1)) {
+            e.preventDefault()
+          }
+        },
+        'Shift+?': toggleShortcutsModal,
+        '\\': (e) => {
+          if (studioStore.getState().selectedPhotoId) {
+            e.preventDefault()
+            studioStore.toggleCompareMode()
+          }
+        },
+        Escape: (e) => {
+          if (studioStore.getState().mobileSheet !== 'none') {
+            e.preventDefault()
+            studioStore.setMobileSheet('none')
+          }
+        },
+      },
+      {
+        ignore: (event) => isEditableElement(event.target),
+      },
+    )
+
+    const handleSpaceDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) {
+        return
+      }
+      if (isEditableElement(e.target)) {
+        return
+      }
+      if (
+        e.target instanceof HTMLElement &&
+        (e.target.tagName === 'BUTTON' || e.target.tagName === 'A' || e.target.closest('[role="dialog"]'))
+      ) {
+        return
+      }
+      const s = studioStore.getState()
+      if (!s.selectedPhotoId || s.activeModal !== 'none') {
+        return
+      }
+      e.preventDefault()
+      studioStore.setHoldCompare(true)
+    }
+
+    const handleSpaceUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && studioStore.getState().holdCompare) {
+        studioStore.setHoldCompare(false)
+      }
+    }
+
+    const handleBlur = () => {
+      if (studioStore.getState().holdCompare) {
+        studioStore.setHoldCompare(false)
+      }
+    }
+
+    window.addEventListener('keydown', handleSpaceDown)
+    window.addEventListener('keyup', handleSpaceUp)
+    window.addEventListener('blur', handleBlur)
+    return () => {
+      unsubscribeKeys()
+      window.removeEventListener('keydown', handleSpaceDown)
+      window.removeEventListener('keyup', handleSpaceUp)
+      window.removeEventListener('blur', handleBlur)
+    }
   }, [])
 
   // Global file drag & drop overlay
@@ -449,6 +643,8 @@ export default function App() {
       <FontManagerModal />
       <PresetManagerModal />
       <GridSlicerModal />
+      <SharePresetModal />
+      <ShortcutsModal />
       <ToastContainer />
     </div>
   )

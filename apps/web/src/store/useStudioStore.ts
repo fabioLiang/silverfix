@@ -3,10 +3,15 @@ import {
   DEFAULT_COLOR_WALK_OPTIONS,
   DEFAULT_CORNER_MINIMAL_OPTIONS,
   DEFAULT_FILM_FRAME_OPTIONS,
+  DEFAULT_FREEFORM_OPTIONS,
   DEFAULT_LIQUID_GLASS_OPTIONS,
   DEFAULT_PALETTE_BAR_OPTIONS,
   createDefaultFrameConfig,
+  type FreeformLayer,
+  type FreeformLayerKind,
+  type LutConfig,
   type PresetCategory,
+  type SealStampOptions,
   type WatermarkPreset,
 } from '@silverfix/core'
 import type {
@@ -31,7 +36,7 @@ const STORAGE_PRESET_KEY = 'silverfix.activePresetId.v1'
 const STORAGE_THEME_KEY = 'silverfix.theme.v1'
 const STORAGE_LOCALE_KEY = 'silverfix.locale.v1'
 const STORAGE_EXPORT_OPTIONS_KEY = 'silverfix.exportOptions.v2'
-const MAX_HISTORY_STEPS = 30
+const MAX_HISTORY_STEPS = 40
 
 const DEFAULT_EXPORT_OPTIONS: ExportPipelineOptions = {
   preserveExif: true,
@@ -41,7 +46,12 @@ const DEFAULT_EXPORT_OPTIONS: ExportPipelineOptions = {
   colorSpace: 'auto',
 }
 
-export type StudioModal = 'none' | 'fonts' | 'presets' | 'grid-slicer'
+export type StudioModal = 'none' | 'fonts' | 'presets' | 'grid-slicer' | 'share' | 'shortcuts'
+
+export interface ToastActionMeta {
+  label: string
+  onAction: () => void
+}
 
 export interface PhotoStyleOverrideSnapshot {
   photoId: string
@@ -65,6 +75,8 @@ export interface StudioState {
   zoom: 'fit' | number
   compareMode: boolean
   compareSplit: number
+  holdCompare: boolean
+  selectedFreeformLayerId: string | null
   inspectorTab: InspectorTab
   mobileSheet: MobileSheetTab
   activeModal: StudioModal
@@ -195,6 +207,66 @@ function mergeWithDefaultConfig(raw: unknown): FrameConfig {
     }
   } else {
     delete merged.cornerMinimal
+  }
+
+  if (isPlainRecord(obj.freeform)) {
+    merged.freeform = {
+      backgroundPaddingPercent:
+        typeof obj.freeform.backgroundPaddingPercent === 'number' &&
+        Number.isFinite(obj.freeform.backgroundPaddingPercent)
+          ? obj.freeform.backgroundPaddingPercent
+          : DEFAULT_FREEFORM_OPTIONS.backgroundPaddingPercent,
+      layers: Array.isArray(obj.freeform.layers)
+        ? obj.freeform.layers.map((layer) => ({
+            ...layer,
+            ...(layer.font ? { font: { ...layer.font } } : {}),
+          }))
+        : [],
+    }
+  } else {
+    delete merged.freeform
+  }
+
+  if (isPlainRecord(obj.lut)) {
+    merged.lut = {
+      enabled: Boolean(obj.lut.enabled),
+      presetId: typeof obj.lut.presetId === 'string' ? obj.lut.presetId : null,
+      ...(typeof obj.lut.customName === 'string' ? { customName: obj.lut.customName } : {}),
+      ...(typeof obj.lut.customCubeText === 'string'
+        ? { customCubeText: obj.lut.customCubeText }
+        : {}),
+      intensity:
+        typeof obj.lut.intensity === 'number' && Number.isFinite(obj.lut.intensity)
+          ? Math.max(0, Math.min(100, obj.lut.intensity))
+          : 100,
+    }
+  } else {
+    delete merged.lut
+  }
+
+  if (isPlainRecord(obj.seal)) {
+    merged.seal = {
+      enabled: Boolean(obj.seal.enabled),
+      text: typeof obj.seal.text === 'string' ? obj.seal.text : '银盐',
+      style: obj.seal.style === 'baiwen' ? 'baiwen' : 'zhuwen',
+      position:
+        obj.seal.position === 'bottom-left' ||
+        obj.seal.position === 'top-right' ||
+        obj.seal.position === 'top-left'
+          ? obj.seal.position
+          : 'bottom-right',
+      sizePercent:
+        typeof obj.seal.sizePercent === 'number' && Number.isFinite(obj.seal.sizePercent)
+          ? Math.max(3, Math.min(18, obj.seal.sizePercent))
+          : 7,
+      opacity:
+        typeof obj.seal.opacity === 'number' && Number.isFinite(obj.seal.opacity)
+          ? Math.max(0.05, Math.min(1, obj.seal.opacity))
+          : 0.88,
+      ...(typeof obj.seal.imageUrl === 'string' ? { imageUrl: obj.seal.imageUrl } : {}),
+    }
+  } else {
+    delete merged.seal
   }
 
   return merged
@@ -425,6 +497,8 @@ let state: StudioState = {
   zoom: 'fit',
   compareMode: false,
   compareSplit: 50,
+  holdCompare: false,
+  selectedFreeformLayerId: null,
   inspectorTab: 'frame',
   mobileSheet: 'none',
   activeModal: 'none',
@@ -443,7 +517,85 @@ let state: StudioState = {
 
 const listeners = new Set<() => void>()
 const toastTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const toastActions = new Map<string, ToastActionMeta>()
 let toastSeq = 0
+let layerSeq = 0
+
+export const DEFAULT_LUT_CONFIG: LutConfig = {
+  enabled: false,
+  presetId: 'classic-chrome',
+  intensity: 100,
+}
+
+export const DEFAULT_SEAL_OPTIONS: SealStampOptions = {
+  enabled: false,
+  text: '银盐',
+  style: 'zhuwen',
+  position: 'bottom-right',
+  sizePercent: 7,
+  opacity: 0.88,
+}
+
+function createDefaultFreeformLayer(kind: FreeformLayerKind, indexOffset: number): FreeformLayer {
+  const id = `ff-${kind}-${Date.now().toString(36)}-${++layerSeq}`
+  const offset = (indexOffset % 5) * 3
+  if (kind === 'text') {
+    return {
+      id,
+      kind: 'text',
+      xPercent: Math.min(85, 50 + offset),
+      yPercent: Math.min(92, 86 - offset),
+      scale: 1,
+      opacity: 1,
+      rotationDeg: 0,
+      template: '{Model} · {FocalLength} · f/{FNumber} · {ExposureTime}',
+      font: {
+        sizePercent: 2.6,
+        bold: false,
+        italic: false,
+        color: 'auto',
+        caseTransform: 'default',
+      },
+    }
+  }
+  if (kind === 'brand-logo') {
+    return {
+      id,
+      kind: 'brand-logo',
+      xPercent: Math.min(85, 16 + offset),
+      yPercent: Math.min(88, 12 + offset),
+      scale: 1,
+      opacity: 1,
+      rotationDeg: 0,
+    }
+  }
+  if (kind === 'palette-strip') {
+    return {
+      id,
+      kind: 'palette-strip',
+      xPercent: 50,
+      yPercent: Math.min(95, 92 - offset),
+      scale: 1,
+      opacity: 1,
+      rotationDeg: 0,
+    }
+  }
+  return {
+    id,
+    kind: 'seal',
+    xPercent: Math.max(12, 86 - offset),
+    yPercent: Math.max(12, 86 - offset),
+    scale: 1,
+    opacity: 0.9,
+    rotationDeg: 0,
+    sealText: '银盐',
+    sealStyle: 'zhuwen',
+  }
+}
+
+export function getToastAction(toastId: string): ToastActionMeta | undefined {
+  return toastActions.get(toastId)
+}
 
 function emitChange(): void {
   for (const listener of listeners) {
@@ -607,6 +759,24 @@ export const studioStore = {
       }
     })
     return didRedo
+  },
+
+  canUndo(): boolean {
+    return state.past.length > 0
+  },
+
+  canRedo(): boolean {
+    return state.future.length > 0
+  },
+
+  applySharedPresetConfig(configPatch: Partial<FrameConfig>): void {
+    const merged = mergeWithDefaultConfig(configPatch)
+    studioStore.setConfig(merged, true)
+    if (merged.layoutMode === 'freeform' && merged.freeform?.layers?.length) {
+      studioStore.setSelectedFreeformLayerId(merged.freeform.layers[0].id)
+    } else {
+      studioStore.setSelectedFreeformLayerId(null)
+    }
   },
 
   resetConfig(): void {
@@ -781,6 +951,190 @@ export const studioStore = {
         selectedPhotoId: id,
       }
     })
+  },
+
+  selectAdjacentPhoto(delta: -1 | 1): boolean {
+    const { photos, selectedPhotoId } = state
+    if (photos.length <= 1) {
+      return false
+    }
+    const idx = photos.findIndex((p) => p.id === selectedPhotoId)
+    if (idx === -1) {
+      studioStore.selectPhoto(photos[0].id)
+      return true
+    }
+    const nextIdx = (idx + delta + photos.length) % photos.length
+    if (nextIdx === idx) {
+      return false
+    }
+    studioStore.selectPhoto(photos[nextIdx].id)
+    return true
+  },
+
+  setSelectedFreeformLayerId(selectedFreeformLayerId: string | null): void {
+    setState((prev) =>
+      prev.selectedFreeformLayerId === selectedFreeformLayerId
+        ? prev
+        : { ...prev, selectedFreeformLayerId },
+    )
+  },
+
+  setHoldCompare(holdCompare: boolean): void {
+    setState((prev) => (prev.holdCompare === holdCompare ? prev : { ...prev, holdCompare }))
+  },
+
+  addFreeformLayer(kind: FreeformLayerKind): string {
+    let createdId = ''
+    studioStore.setConfig((prev) => {
+      const current = prev.freeform ?? {
+        backgroundPaddingPercent: DEFAULT_FREEFORM_OPTIONS.backgroundPaddingPercent,
+        layers: [],
+      }
+      const nextLayer = createDefaultFreeformLayer(kind, current.layers.length)
+      createdId = nextLayer.id
+      return {
+        ...prev,
+        layoutMode: 'freeform',
+        freeform: {
+          ...current,
+          layers: [...current.layers, nextLayer],
+        },
+      }
+    }, true)
+    if (createdId) {
+      studioStore.setSelectedFreeformLayerId(createdId)
+    }
+    return createdId
+  },
+
+  updateFreeformLayer(id: string, patch: Partial<FreeformLayer>, recordHistory = true): void {
+    studioStore.setConfig((prev) => {
+      const current = prev.freeform
+      if (!current) {
+        return prev
+      }
+      return {
+        ...prev,
+        freeform: {
+          ...current,
+          layers: current.layers.map((layer) => {
+            if (layer.id !== id) {
+              return layer
+            }
+            const nextFont =
+              patch.font !== undefined
+                ? { ...layer.font, ...patch.font }
+                : layer.font
+            const next: FreeformLayer = {
+              ...layer,
+              ...patch,
+              ...(nextFont ? { font: nextFont } : {}),
+            }
+            if (patch.xPercent !== undefined) {
+              next.xPercent = Math.max(0, Math.min(100, Number(patch.xPercent.toFixed(2))))
+            }
+            if (patch.yPercent !== undefined) {
+              next.yPercent = Math.max(0, Math.min(100, Number(patch.yPercent.toFixed(2))))
+            }
+            if (patch.scale !== undefined) {
+              next.scale = Math.max(0.2, Math.min(3.0, Number(patch.scale.toFixed(2))))
+            }
+            if (patch.opacity !== undefined) {
+              next.opacity = Math.max(0, Math.min(1, Number(patch.opacity.toFixed(2))))
+            }
+            return next
+          }),
+        },
+      }
+    }, recordHistory)
+  },
+
+  removeFreeformLayer(id: string): void {
+    studioStore.setConfig((prev) => {
+      const current = prev.freeform
+      if (!current) {
+        return prev
+      }
+      return {
+        ...prev,
+        freeform: {
+          ...current,
+          layers: current.layers.filter((layer) => layer.id !== id),
+        },
+      }
+    }, true)
+    if (state.selectedFreeformLayerId === id) {
+      studioStore.setSelectedFreeformLayerId(null)
+    }
+  },
+
+  duplicateFreeformLayer(id: string): string | null {
+    let duplicatedId: string | null = null
+    studioStore.setConfig((prev) => {
+      const current = prev.freeform
+      if (!current) {
+        return prev
+      }
+      const source = current.layers.find((layer) => layer.id === id)
+      if (!source) {
+        return prev
+      }
+      const newId = `ff-${source.kind}-${Date.now().toString(36)}-${++layerSeq}`
+      duplicatedId = newId
+      const copy: FreeformLayer = {
+        ...source,
+        id: newId,
+        xPercent: Math.min(96, Number((source.xPercent + 3).toFixed(2))),
+        yPercent: Math.min(96, Number((source.yPercent + 3).toFixed(2))),
+        ...(source.font ? { font: { ...source.font } } : {}),
+      }
+      return {
+        ...prev,
+        freeform: {
+          ...current,
+          layers: [...current.layers, copy],
+        },
+      }
+    }, true)
+    if (duplicatedId) {
+      studioStore.setSelectedFreeformLayerId(duplicatedId)
+    }
+    return duplicatedId
+  },
+
+  updateLut(patch: Partial<LutConfig>, recordHistory = true): void {
+    studioStore.setConfig((prev) => {
+      const current = prev.lut ?? { ...DEFAULT_LUT_CONFIG }
+      const next: LutConfig = {
+        ...current,
+        ...patch,
+      }
+      next.intensity = Math.max(0, Math.min(100, Math.round(next.intensity)))
+      if (patch.customCubeText === undefined && patch.presetId && patch.presetId !== 'custom') {
+        delete next.customCubeText
+        delete next.customName
+      }
+      return {
+        ...prev,
+        lut: next,
+      }
+    }, recordHistory)
+  },
+
+  updateSeal(patch: Partial<SealStampOptions>, recordHistory = true): void {
+    studioStore.setConfig((prev) => {
+      const current = prev.seal ?? { ...DEFAULT_SEAL_OPTIONS }
+      const next: SealStampOptions = {
+        ...current,
+        ...patch,
+      }
+      next.sizePercent = Math.max(3, Math.min(18, Number(next.sizePercent.toFixed(1))))
+      next.opacity = Math.max(0.05, Math.min(1, Number(next.opacity.toFixed(2))))
+      return {
+        ...prev,
+        seal: next,
+      }
+    }, recordHistory)
   },
 
   updatePhotoExif(id: string, patch: Partial<ExifData>): void {
@@ -983,9 +1337,12 @@ export const studioStore = {
     setState((prev) => (prev.activePresetId === activePresetId ? prev : { ...prev, activePresetId }))
   },
 
-  pushToast(type: ToastMessage['type'], text: string): string {
+  pushToast(type: ToastMessage['type'], text: string, action?: ToastActionMeta): string {
     const id = `toast-${++toastSeq}`
-    const duration = type === 'error' ? 5500 : 3500
+    const duration = type === 'error' ? 5500 : action ? 6500 : 3500
+    if (action) {
+      toastActions.set(id, action)
+    }
     setState((prev) => ({
       ...prev,
       toasts: [...prev.toasts.slice(-3), { id, type, text }],
@@ -1005,6 +1362,7 @@ export const studioStore = {
       clearTimeout(timer)
       toastTimers.delete(id)
     }
+    toastActions.delete(id)
     setState((prev) => {
       if (!prev.toasts.some((t) => t.id === id)) {
         return prev

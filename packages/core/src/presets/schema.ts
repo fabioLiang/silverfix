@@ -8,7 +8,12 @@ const VALID_LAYOUT_MODES = new Set<LayoutMode>([
   'film-frame',
   'liquid-glass',
   'corner-minimal',
+  'freeform',
 ])
+
+const VALID_FREEFORM_KINDS = new Set(['text', 'brand-logo', 'palette-strip', 'seal'])
+const VALID_SEAL_STYLES = new Set(['zhuwen', 'baiwen'])
+const VALID_SEAL_POSITIONS = new Set(['bottom-right', 'bottom-left', 'top-right', 'top-left'])
 
 const VALID_BACKGROUND_MODES = new Set<BackgroundMode>(['blur', 'solid', 'palette-gradient'])
 
@@ -33,14 +38,149 @@ function isFiniteInRange(value: unknown, min: number, max: number): value is num
 }
 
 /**
- * Serializes a WatermarkPreset to formatted JSON, emitting schemaVersion 2 when v2 layouts,
- * backgrounds, editorial options, or CJK font stacks are used.
+ * Validates optional v3 config extensions (`freeform`, `lut`, `seal`).
+ * Returns an error message string on invalid input, or null when valid.
+ */
+export function validateV3ConfigFields(cfg: Record<string, unknown>): string | null {
+  if (cfg.freeform !== undefined) {
+    if (!isPlainObject(cfg.freeform)) {
+      return 'config.freeform must be an object when provided.'
+    }
+    const ff = cfg.freeform
+    if (!isFiniteInRange(ff.backgroundPaddingPercent, 0, 40)) {
+      return 'config.freeform.backgroundPaddingPercent must be between 0 and 40.'
+    }
+    if (!Array.isArray(ff.layers)) {
+      return 'config.freeform.layers must be an array.'
+    }
+    for (let i = 0; i < ff.layers.length; i++) {
+      const layer = ff.layers[i]
+      if (!isPlainObject(layer)) {
+        return `config.freeform.layers[${i}] must be an object.`
+      }
+      if (!isNonEmptyString(layer.id)) {
+        return `config.freeform.layers[${i}].id must be a non-empty string.`
+      }
+      if (typeof layer.kind !== 'string' || !VALID_FREEFORM_KINDS.has(layer.kind)) {
+        return `config.freeform.layers[${i}].kind must be one of "text", "brand-logo", "palette-strip", or "seal".`
+      }
+      if (!isFiniteInRange(layer.xPercent, 0, 100) || !isFiniteInRange(layer.yPercent, 0, 100)) {
+        return `config.freeform.layers[${i}] coordinates must be between 0 and 100.`
+      }
+      if (!isFiniteInRange(layer.scale, 0.2, 3.0)) {
+        return `config.freeform.layers[${i}].scale must be between 0.2 and 3.0.`
+      }
+      if (!isFiniteInRange(layer.opacity, 0, 1)) {
+        return `config.freeform.layers[${i}].opacity must be between 0 and 1.`
+      }
+      if (layer.rotationDeg !== undefined && !isFiniteInRange(layer.rotationDeg, -360, 360)) {
+        return `config.freeform.layers[${i}].rotationDeg must be between -360 and 360.`
+      }
+      if (layer.template !== undefined && typeof layer.template !== 'string') {
+        return `config.freeform.layers[${i}].template must be a string when provided.`
+      }
+      if (layer.sealText !== undefined && typeof layer.sealText !== 'string') {
+        return `config.freeform.layers[${i}].sealText must be a string when provided.`
+      }
+      if (
+        layer.sealStyle !== undefined &&
+        (typeof layer.sealStyle !== 'string' || !VALID_SEAL_STYLES.has(layer.sealStyle))
+      ) {
+        return `config.freeform.layers[${i}].sealStyle must be "zhuwen" or "baiwen".`
+      }
+      if (layer.sealImageUrl !== undefined && typeof layer.sealImageUrl !== 'string') {
+        return `config.freeform.layers[${i}].sealImageUrl must be a string when provided.`
+      }
+      if (layer.font !== undefined) {
+        if (!isPlainObject(layer.font)) {
+          return `config.freeform.layers[${i}].font must be an object when provided.`
+        }
+        const f = layer.font
+        if (
+          (f.fontFamily !== undefined && typeof f.fontFamily !== 'string') ||
+          (f.cjkFontFamily !== undefined && typeof f.cjkFontFamily !== 'string') ||
+          (f.sizePercent !== undefined && !isFiniteInRange(f.sizePercent, 0.1, 50)) ||
+          (f.bold !== undefined && typeof f.bold !== 'boolean') ||
+          (f.italic !== undefined && typeof f.italic !== 'boolean') ||
+          (f.color !== undefined && typeof f.color !== 'string') ||
+          (f.caseTransform !== undefined &&
+            f.caseTransform !== 'default' &&
+            f.caseTransform !== 'uppercase' &&
+            f.caseTransform !== 'lowercase')
+        ) {
+          return `config.freeform.layers[${i}].font contains invalid font properties.`
+        }
+      }
+    }
+  }
+
+  if (cfg.lut !== undefined) {
+    if (!isPlainObject(cfg.lut)) {
+      return 'config.lut must be an object when provided.'
+    }
+    const lut = cfg.lut
+    if (typeof lut.enabled !== 'boolean') {
+      return 'config.lut.enabled must be a boolean.'
+    }
+    if (lut.presetId !== null && typeof lut.presetId !== 'string') {
+      return 'config.lut.presetId must be a string or null.'
+    }
+    if (lut.customName !== undefined && typeof lut.customName !== 'string') {
+      return 'config.lut.customName must be a string when provided.'
+    }
+    if (lut.customCubeText !== undefined && typeof lut.customCubeText !== 'string') {
+      return 'config.lut.customCubeText must be a string when provided.'
+    }
+    if (!isFiniteInRange(lut.intensity, 0, 100)) {
+      return 'config.lut.intensity must be between 0 and 100.'
+    }
+  }
+
+  if (cfg.seal !== undefined) {
+    if (!isPlainObject(cfg.seal)) {
+      return 'config.seal must be an object when provided.'
+    }
+    const seal = cfg.seal
+    if (typeof seal.enabled !== 'boolean') {
+      return 'config.seal.enabled must be a boolean.'
+    }
+    if (typeof seal.text !== 'string') {
+      return 'config.seal.text must be a string.'
+    }
+    if (typeof seal.style !== 'string' || !VALID_SEAL_STYLES.has(seal.style)) {
+      return 'config.seal.style must be "zhuwen" or "baiwen".'
+    }
+    if (typeof seal.position !== 'string' || !VALID_SEAL_POSITIONS.has(seal.position)) {
+      return 'config.seal.position must be "bottom-right", "bottom-left", "top-right", or "top-left".'
+    }
+    if (!isFiniteInRange(seal.sizePercent, 1, 40)) {
+      return 'config.seal.sizePercent must be between 1 and 40.'
+    }
+    if (!isFiniteInRange(seal.opacity, 0, 1)) {
+      return 'config.seal.opacity must be between 0 and 1.'
+    }
+    if (seal.imageUrl !== undefined && typeof seal.imageUrl !== 'string') {
+      return 'config.seal.imageUrl must be a string when provided.'
+    }
+  }
+
+  return null
+}
+
+/**
+ * Serializes a WatermarkPreset to formatted JSON, emitting schemaVersion 3 when v3 features
+ * (freeform, lut, seal) are used, 2 for v2 layouts/features, or 1 for classic presets.
  */
 export function serializePreset(preset: WatermarkPreset): string {
   const cfg = preset.config
   const hasCjkFont =
     isNonEmptyString(cfg.defaultCjkFont) ||
     cfg.templates.some((line) => isNonEmptyString(line.font.cjkFontFamily))
+  const hasV3Feature =
+    cfg.layoutMode === 'freeform' ||
+    cfg.freeform !== undefined ||
+    cfg.lut !== undefined ||
+    cfg.seal !== undefined
   const hasV2Feature =
     hasCjkFont ||
     (cfg.layoutMode !== 'centered' && cfg.layoutMode !== 'split-bar') ||
@@ -52,7 +192,14 @@ export function serializePreset(preset: WatermarkPreset): string {
     cfg.filmFrame !== undefined ||
     cfg.liquidGlass !== undefined ||
     cfg.cornerMinimal !== undefined
-  const schemaVersion: SchemaVersion = preset.schemaVersion === 2 || hasV2Feature ? 2 : 1
+
+  const schemaVersion: SchemaVersion =
+    preset.schemaVersion === 3 || hasV3Feature
+      ? 3
+      : preset.schemaVersion === 2 || hasV2Feature
+        ? 2
+        : 1
+
   const normalized: WatermarkPreset = {
     ...preset,
     schemaVersion,
@@ -84,8 +231,8 @@ export function validatePresetJson(
     return { ok: false, error: 'Preset root must be a JSON object.' }
   }
 
-  if (parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2) {
-    return { ok: false, error: 'Unsupported or missing schemaVersion (expected 1 or 2).' }
+  if (parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2 && parsed.schemaVersion !== 3) {
+    return { ok: false, error: 'Unsupported or missing schemaVersion (expected 1, 2, or 3).' }
   }
 
   if (!isNonEmptyString(parsed.id)) {
@@ -124,7 +271,7 @@ export function validatePresetJson(
     return {
       ok: false,
       error:
-        'config.layoutMode must be one of "centered", "split-bar", "palette-bar", "color-walk", "film-frame", "liquid-glass", or "corner-minimal".',
+        'config.layoutMode must be one of "centered", "split-bar", "palette-bar", "color-walk", "film-frame", "liquid-glass", "corner-minimal", or "freeform".',
     }
   }
   if (
@@ -350,6 +497,11 @@ export function validatePresetJson(
     ) {
       return { ok: false, error: 'config.cornerMinimal contains invalid properties or bounds.' }
     }
+  }
+
+  const v3Error = validateV3ConfigFields(cfg)
+  if (v3Error) {
+    return { ok: false, error: v3Error }
   }
 
   return {

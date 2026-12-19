@@ -15,7 +15,7 @@ import {
   studioStore,
   useStudioStore,
 } from '../store/useStudioStore'
-import { DownloadIcon, EditIcon, SaveIcon, TrashIcon, UploadIcon } from './Icons'
+import { DownloadIcon, EditIcon, SaveIcon, ShareIcon, TrashIcon, UploadIcon } from './Icons'
 import { Dialog } from './ui/Dialog'
 
 function clonePresetConfig(config: WatermarkPreset['config']): WatermarkPreset['config'] {
@@ -29,7 +29,11 @@ function inferPresetCategory(config: WatermarkPreset['config']): PresetCategory 
   if (config.layoutMode === 'palette-bar' || config.layoutMode === 'color-walk') {
     return 'palette'
   }
-  if (config.layoutMode === 'film-frame' || config.backgroundMode === 'palette-gradient') {
+  if (
+    config.layoutMode === 'film-frame' ||
+    config.layoutMode === 'freeform' ||
+    config.backgroundMode === 'palette-gradient'
+  ) {
     return 'editorial'
   }
   if (config.layoutMode === 'liquid-glass') {
@@ -76,15 +80,20 @@ export function PresetManagerModal() {
     setBusy(true)
     try {
       const id = `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      const isV3 =
+        config.layoutMode === 'freeform' ||
+        Boolean(config.lut?.enabled) ||
+        Boolean(config.seal?.enabled)
       const isV2 =
-        config.layoutMode !== 'centered' && config.layoutMode !== 'split-bar' ||
-        config.backgroundMode === 'palette-gradient' ||
-        Boolean(config.defaultCjkFont) ||
-        config.grainAmount !== undefined ||
-        config.highQualityResize !== undefined
+        !isV3 &&
+        (config.layoutMode !== 'centered' && config.layoutMode !== 'split-bar' ||
+          config.backgroundMode === 'palette-gradient' ||
+          Boolean(config.defaultCjkFont) ||
+          config.grainAmount !== undefined ||
+          config.highQualityResize !== undefined)
       const preset: WatermarkPreset = {
         id,
-        schemaVersion: isV2 ? 2 : 1,
+        schemaVersion: isV3 ? 3 : isV2 ? 2 : 1,
         name: trimmedName,
         nameEn: nameEnInput.trim() || trimmedName,
         description: descInput.trim(),
@@ -162,7 +171,8 @@ export function PresetManagerModal() {
       const imported: WatermarkPreset = {
         ...parsed,
         id: safeId,
-        schemaVersion: parsed.schemaVersion === 2 ? 2 : 1,
+        schemaVersion:
+          parsed.schemaVersion === 3 ? 3 : parsed.schemaVersion === 2 ? 2 : 1,
         category: parsed.category ?? inferPresetCategory(parsed.config),
         isBuiltin: false,
       }
@@ -229,6 +239,17 @@ export function PresetManagerModal() {
             >
               <SaveIcon size={12} />
               <span>{t(locale, 'presetModal.saveBtn')}</span>
+            </button>
+            <button
+              type="button"
+              className="sf-btn sf-btn-outline"
+              style={{ height: '28px', padding: '0 10px', flexShrink: 0 }}
+              onClick={() => studioStore.setActiveModal('share')}
+              title={t(locale, 'share.openBtn')}
+              data-testid="preset-modal-share-btn"
+            >
+              <ShareIcon size={12} />
+              <span>{t(locale, 'share.openBtn')}</span>
             </button>
           </div>
         </div>

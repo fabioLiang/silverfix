@@ -106,6 +106,19 @@ function cloneFrameConfig(source: FrameConfig): FrameConfig {
     filmFrame: source.filmFrame ? { ...source.filmFrame } : undefined,
     liquidGlass: source.liquidGlass ? { ...source.liquidGlass } : undefined,
     cornerMinimal: source.cornerMinimal ? { ...source.cornerMinimal } : undefined,
+    freeform: source.freeform
+      ? {
+          ...source.freeform,
+          layers: Array.isArray(source.freeform.layers)
+            ? source.freeform.layers.map((layer) => ({
+                ...layer,
+                font: layer.font ? { ...layer.font } : undefined,
+              }))
+            : [],
+        }
+      : undefined,
+    lut: source.lut ? { ...source.lut } : undefined,
+    seal: source.seal ? { ...source.seal } : undefined,
   }
 }
 

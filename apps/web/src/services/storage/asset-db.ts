@@ -1,12 +1,13 @@
-import type { WatermarkPreset } from '@silverfix/core'
+import { parseCubeLut, type WatermarkPreset } from '@silverfix/core'
 import type { StoredFontRecord, StoredLogoRecord } from '../../types/studio'
 
 const DB_NAME = 'silverfix-assets-v1'
-const DB_VERSION = 1
+const DB_VERSION = 2
 const STORE_FONTS = 'fonts'
 const STORE_LOGOS = 'logos'
 const STORE_PRESETS = 'presets'
-const STORE_NAMES = [STORE_FONTS, STORE_LOGOS, STORE_PRESETS] as const
+const STORE_LUTS = 'luts'
+const STORE_NAMES = [STORE_FONTS, STORE_LOGOS, STORE_PRESETS, STORE_LUTS] as const
 
 type StoreName = (typeof STORE_NAMES)[number]
 
@@ -183,6 +184,46 @@ export async function savePreset(preset: WatermarkPreset): Promise<void> {
 
 export async function deletePreset(id: string): Promise<void> {
   await deleteRecord(STORE_PRESETS, id)
+}
+
+export interface StoredCustomLut {
+  id: string
+  name: string
+  cubeText: string
+  createdAt: number
+}
+
+function generateLutId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `lut-${crypto.randomUUID()}`
+  }
+  return `lut-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+/**
+ * Validates `.cube` 3D LUT syntax via `@silverfix/core` `parseCubeLut` and persists it in IndexedDB.
+ * Throws if the `.cube` content is invalid so callers can surface a validation error.
+ */
+export async function saveCustomLut(name: string, cubeText: string): Promise<StoredCustomLut> {
+  const parsed = parseCubeLut(cubeText)
+  const resolvedName = name.trim() || parsed.title?.trim() || 'Custom LUT'
+  const record: StoredCustomLut = {
+    id: generateLutId(),
+    name: resolvedName,
+    cubeText,
+    createdAt: Date.now(),
+  }
+  await putRecord(STORE_LUTS, record)
+  return record
+}
+
+export async function listCustomLuts(): Promise<StoredCustomLut[]> {
+  const records = await listRecords<StoredCustomLut>(STORE_LUTS)
+  return records.sort((a, b) => b.createdAt - a.createdAt)
+}
+
+export async function deleteCustomLut(id: string): Promise<void> {
+  await deleteRecord(STORE_LUTS, id)
 }
 
 function isFontFamilyLoadedInDocument(family: string): boolean {

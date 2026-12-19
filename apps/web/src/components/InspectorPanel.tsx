@@ -144,6 +144,20 @@ function PresetSwatch({ preset }: { preset: WatermarkPreset }) {
     )
   }
 
+  if (mode === 'freeform') {
+    const bg = config.solidColor || '#f6f3ec'
+    return (
+      <span
+        className="sf-preset-swatch sf-swatch-freeform"
+        style={{ backgroundColor: bg }}
+        aria-hidden="true"
+      >
+        <span className="sf-swatch-freeform-photo" />
+        <span className="sf-swatch-freeform-seal" />
+      </span>
+    )
+  }
+
   if (config.backgroundMode === 'palette-gradient') {
     return (
       <span
@@ -286,6 +300,9 @@ export function PresetSelectorGrid({ includeTestIds = true }: { includeTestIds?:
               >
                 <PresetSwatch preset={preset} />
                 <span className="sf-preset-name">{name}</span>
+                {preset.config.layoutMode === 'freeform' && (
+                  <span className="sf-preset-layout-badge">{t(locale, 'frame.freeformBadge')}</span>
+                )}
                 {isUser && (
                   <span
                     className="sf-preset-user-dot"
